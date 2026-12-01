@@ -161,6 +161,7 @@ func _actualizar() -> void:
 func _process(_delta: float) -> void:
 	_noche.color = Juego.color_del_cielo()
 	hud.actualizar_nivel()
+	hud.actualizar_energia(Juego.energia)
 
 
 func _al_cambiar_noche(_es_noche: bool) -> void:
@@ -184,6 +185,11 @@ func _unhandled_input(evento: InputEvent) -> void:
 func descansar() -> void:
 	if Dialogo.activo:
 		return
+	if not Juego.es_de_noche and Juego.juego_terminado() and Juego.descanso < 60.0:
+		await Dialogo.mostrar_lineas("_cama", [{"quien": "jugador", "texto": "Voy a tomar una siesta para recuperar fuerzas."}])
+		await _siesta()
+		hud.mostrar_objetivo("¡Qué buena siesta! Ya descansaste un poco.", 5.0)
+		return
 	if not Juego.es_de_noche:
 		await Dialogo.mostrar_lineas("_cama", [{"quien": "jugador",
 			"texto": "Todavía es de día y no tengo sueño. Mejor sigo ayudando a los animales."}])
@@ -193,6 +199,19 @@ func descansar() -> void:
 	await Dialogo.mostrar_lineas("_cama", [{"quien": "jugador", "texto": "¡Qué día tan largo! A dormir..."}])
 	await dormir()
 	hud.mostrar_objetivo("Día %d. ¡Buenos días! Los animales ya despertaron." % Juego.dia, 5.0)
+
+
+## De día: descansa un poco sin que se acabe el día.
+func _siesta() -> void:
+	Juego.entrada_bloqueada = true
+	var fundido := create_tween()
+	fundido.tween_property(_negro, "modulate:a", 1.0, 0.6)
+	fundido.tween_interval(0.8)
+	fundido.tween_property(_negro, "modulate:a", 0.0, 0.6)
+	await fundido.finished
+	Juego.descanso = minf(Juego.descanso + 50.0, 100.0)
+	Juego.guardar()
+	Juego.entrada_bloqueada = false
 
 
 ## Pantalla a negro, empieza el día siguiente en la mañana y se guarda.

@@ -6,17 +6,42 @@ extends CanvasLayer
 @onready var _panel_objetivo: Control = %PanelObjetivo
 
 var _animacion: Tween
+var _barras: GridContainer
 
 
 func _ready() -> void:
 	_panel_objetivo.visible = false
+	# Tres barras con nombre: comida (la energía de siempre), descanso y baño.
+	_barras = GridContainer.new()
+	_barras.columns = 2
+	_barras.add_theme_constant_override("h_separation", 12)
+	%Energia.get_parent().add_child(_barras)
+	for nombre in ["Comida", "Descanso", "Baño"]:
+		var etiqueta := Label.new()
+		etiqueta.text = nombre
+		etiqueta.add_theme_font_size_override("font_size", 22)
+		_barras.add_child(etiqueta)
+		var barra: ProgressBar = %Energia if nombre == "Comida" else ProgressBar.new()
+		if nombre == "Comida":
+			barra.reparent(_barras)
+			barra.visible = true
+		else:
+			barra.show_percentage = false
+			barra.custom_minimum_size = Vector2(0, 14)
+			_barras.add_child(barra)
+		barra.custom_minimum_size.x = 250
+		barra.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_barras.visible = false
 
 
 ## Barra de energía del guardián (solo después del final).
 func actualizar_energia(valor: float) -> void:
-	%Energia.visible = Juego.juego_terminado()
-	%Energia.value = valor
-	%Energia.modulate = Color(1, 0.55, 0.45) if valor < 25.0 else Color(0.7, 1, 0.6)
+	_barras.visible = Juego.juego_terminado()
+	var valores := [valor, Juego.descanso, Juego.limpieza]
+	for i in 3:
+		var barra: ProgressBar = _barras.get_child(i * 2 + 1)
+		barra.value = valores[i]
+		barra.modulate = Color(1, 0.5, 0.4) if valores[i] < 25.0 else Color(0.7, 1, 0.6)
 
 
 ## Nivel de la granja (aparece cuando la granja existe, al restaurar el río).

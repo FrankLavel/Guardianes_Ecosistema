@@ -27,6 +27,10 @@ var _texto: Label
 var _guardar: Button
 var _girar: Button
 var _regresar: Button
+var _barra: Control
+## Los de elegir qué hacer (se esconden con algo en la mano, para que la barra quepa).
+var _menus: Array[Button] = []
+var _giro_origen := 0
 ## Con qué se están pintando caminos ("arena", "piedra", "quitar"; "" = no se pinta).
 var pintar := ""
 var _arrastrando := false
@@ -58,6 +62,7 @@ func _ready() -> void:
 	barra.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 70)
 	barra.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	barra.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_barra = barra
 	_capa.add_child(barra)
 	var fila := HBoxContainer.new()
 	fila.add_theme_constant_override("separation", 16)
@@ -69,9 +74,9 @@ func _ready() -> void:
 	_texto.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_texto.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	fila.add_child(_texto)
-	fila.add_child(_boton("TIENDA", _abrir_tienda))
-	fila.add_child(_boton("CAMINOS", _abrir_caminos))
-	fila.add_child(_boton("MILPA", _abrir_milpa))
+	for dato in [["TIENDA", _abrir_tienda], ["CAMINOS", _abrir_caminos], ["CERCAS", _abrir_cercas], ["MILPA", _abrir_milpa]]:
+		_menus.append(_boton(dato[0], dato[1]))
+		fila.add_child(_menus.back())
 	_girar = _boton("GIRAR" if Tactil.activo else "GIRAR (R)", girar)
 	fila.add_child(_girar)
 	_guardar = _boton("GUARDAR", _guardar_cargada)
@@ -123,7 +128,8 @@ func salir() -> void:
 
 ## Dónde fue el último toque o clic. Se toma del evento: en el celular no hay un cursor que preguntar.
 func _input(evento: InputEvent) -> void:
-	if evento is InputEventMouse:
+	# Tocar la barra (GIRAR, GUARDAR...) no se lleva hasta ahí lo que va en la mano.
+	if evento is InputEventMouse and not (activo and _barra.get_global_rect().has_point(evento.position)):
 		_en_pantalla = evento.position
 
 
@@ -238,6 +244,7 @@ func _tomar(nodo: Node2D, nueva: bool) -> void:
 	# Lo que va en la mano se ve encima de todo, aunque pase detrás de la casa.
 	nodo.z_index = 10
 	_origen = nodo.global_position
+	_giro_origen = nodo.giro if nodo.has_method("poner_giro") else 0
 	_agarre = Vector2.ZERO
 	Sonido.efecto("boton")
 	_actualizar_barra()
@@ -266,6 +273,11 @@ func _soltar() -> void:
 			nodo.puesta["y"] = pos.y
 	else:
 		Granja.fijar_posicion(nodo.clave, pos)
+		if nodo.has_method("poner_giro"):
+			Juego.giros[nodo.clave] = nodo.giro
+		# Que el guardián no quede encerrado en el corral que se le puso encima.
+		if nodo is Corral and nodo.huella().has_point(valle.gara.global_position):
+			valle.gara.global_position = Vector2(pos.x, nodo.huella().end.y + 30.0)
 	Sonido.efecto("correcto")
 	_soltar_de_la_mano()
 	movido.emit(nodo)
@@ -276,6 +288,8 @@ func _cancelar() -> void:
 		# La comprada sigue guardada: se puede poner después.
 		_cargando.queue_free()
 	else:
+		if _cargando.has_method("poner_giro") and _cargando.giro != _giro_origen:
+			_cargando.poner_giro(_giro_origen)
 		_mover(_cargando, _origen)
 	_soltar_de_la_mano()
 
@@ -294,6 +308,13 @@ func girar() -> void:
 	if _cargando is Decoracion:
 		_cargando.girada = not _cargando.girada
 		Sonido.efecto("boton")
+	elif _se_gira(_cargando):
+		_cargando.girar()
+		Sonido.efecto("boton")
+
+
+func _se_gira(nodo: Node2D) -> bool:
+	return nodo is Decoracion or nodo is Corral or (nodo != null and nodo.get("se_gira") == true)
 
 
 func _guardar_cargada() -> void:
@@ -352,6 +373,33 @@ func _abrir_caminos() -> void:
 		pintar = tipo
 		_sin_hojas = false
 		_actualizar_barra())
+
+
+func _abrir_cercas() -> void:
+	if _cargando:
+		_cancelar()
+	Granja.abrir_cercas(func(tipo: String):
+		pintar = tipo
+		_actualizar_barra())
+
+
+func pinta_cerca() -> bool:
+	return pintar in ["cerca", "porton", "quitar_cerca"]
+
+
+## Dónde va un poste: en la granja, sin nada encima y sin encimarse con el guardián. Cambiar una cerca
+## por un portón (o al revés) siempre se puede.
+func se_puede_cercar(celda: Vector2i) -> bool:
+	var hay := Granja.cerca_en(celda)
+	if pintar == "quitar_cerca":
+		return not hay.is_empty()
+	var r := Granja.rect_de_camino(celda)
+	if pintar == "cerca" and r.grow(22).has_point(valle.gara.global_position):
+		return false
+	if not hay.is_empty():
+		return hay != pintar
+	# Solo estorba lo que pisa el poste: las tablas de la cerca de junto llegan a la orilla del cuadrito.
+	return _cabe_rect(r.grow(-13), null, [], true)
 
 
 func _abrir_milpa() -> void:
@@ -423,6 +471,13 @@ func _pintar_en(punto: Vector2) -> void:
 				valle.avisar("Ya usaste todos tus cuadros de milpa. Al subir de nivel puedes poner más.")
 		return
 	var celda := celda_de_camino(punto)
+	if pinta_cerca():
+		if se_puede_cercar(celda):
+			if pintar == "quitar_cerca":
+				Granja.quitar_cerca(celda)
+			else:
+				Granja.poner_cerca(celda, pintar)
+		return
 	if not se_puede_pintar(celda):
 		return
 	if pintar == "quitar":
@@ -443,7 +498,9 @@ func _draw() -> void:
 		var surco := Granja.celda_milpa_de(_punto())
 		r = Granja.rect_de_milpa(surco)
 		se_puede = se_puede_arar(surco)
-	var quitando := pintar in ["quitar", "quitar_milpa"]
+	if pinta_cerca():
+		se_puede = se_puede_cercar(celda)
+	var quitando := pintar in ["quitar", "quitar_milpa", "quitar_cerca"]
 	var color := Color(1, 0.45, 0.4) if not se_puede else (Color(1, 0.85, 0.5) if quitando else Color(0.6, 1, 0.6))
 	draw_rect(r, Color(color, 0.35))
 	draw_rect(r, color, false, 3.0)
@@ -451,14 +508,19 @@ func _draw() -> void:
 
 func _actualizar_barra() -> void:
 	_guardar.visible = _cargando is Decoracion
-	_girar.visible = _cargando is Decoracion
+	_girar.visible = _se_gira(_cargando)
+	for boton in _menus:
+		boton.visible = _cargando == null and pintar.is_empty()
 	_regresar.visible = _cargando != null or not pintar.is_empty()
 	if not pintar.is_empty():
-		var que: String = {"quitar": "quitando camino", "milpa": "arando tierra para la milpa", "quitar_milpa": "quitando tierra de la milpa"}.get(
+		var que: String = {"quitar": "quitando camino", "milpa": "arando tierra para la milpa", "quitar_milpa": "quitando tierra de la milpa",
+			"cerca": "poniendo cerca", "porton": "poniendo portones", "quitar_cerca": "quitando cerca"}.get(
 			pintar, "pintando " + str(Granja.CAMINOS.get(pintar, {}).get("nombre", "")).to_lower())
 		_texto.text = "Estás %s: toca o arrastra sobre la cuadrícula. REGRESAR para terminar." % que
 	elif _cargando:
 		_texto.text = "Toca donde esté verde para soltarlo.  REGRESAR: dejarlo donde estaba."
+		if _girar.visible:
+			_texto.text += "  GIRAR: cambiarlo de lado."
 	else:
 		_texto.text = "Modo decorar: toca algo para moverlo o un terreno azul para expandir. Arrastra el mapa para ver más."
 

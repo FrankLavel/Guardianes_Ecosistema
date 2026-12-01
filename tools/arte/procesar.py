@@ -951,6 +951,31 @@ def caminos():
     iconos_milpa()
 
 
+def postes() -> None:
+    """Poste de la cerca recta (el primero de cerca.png) e íconos de las tarjetas de CERCAS."""
+    cerca = Image.open(ASSETS / "maps/valle/objetos/cerca.png").convert("RGBA")
+    poste = cerca.crop((0, 206, 22, 308))
+    poste = poste.crop(poste.getbbox())
+    guardar(poste, ASSETS / "maps/valle/objetos/poste_cerca.png")
+    pasto = Image.open(ASSETS / "maps/valle/texturas/pasto.png").convert("RGBA").resize((96, 96))
+    chico = poste.resize((14, 58), Image.Resampling.LANCZOS)
+    for nombre in ["cerca", "porton", "quitar_cerca"]:
+        icono = pasto.copy()
+        d = ImageDraw.Draw(icono)
+        for y in ([16] if nombre == "porton" else [38, 58]):
+            d.rectangle((14, y, 82, y + 10), fill=(36, 20, 13, 255))
+            d.rectangle((16, y + 2, 80, y + 8), fill=(117, 74, 46, 255))
+            d.rectangle((16, y + 2, 80, y + 3), fill=(153, 102, 64, 255))
+        for x in ([14, 68] if nombre == "porton" else [10, 41, 72]):
+            icono.alpha_composite(chico, (x, 26))
+        if nombre == "quitar_cerca":
+            d.ellipse((54, 54, 94, 94), fill=(30, 16, 8, 255))
+            d.ellipse((57, 57, 91, 91), fill=(222, 66, 48, 255))
+            d.line((66, 66, 82, 82), fill=(255, 250, 232, 255), width=7)
+            d.line((82, 66, 66, 82), fill=(255, 250, 232, 255), width=7)
+        guardar(icono, ASSETS / "ui/granja" / f"{nombre}.png")
+
+
 def iconos_milpa() -> None:
     """Íconos de la tierra de la milpa: un cuadro arado sobre el pasto, solo, con + y con una cruz."""
     pasto = Image.open(ASSETS / "maps/valle/texturas/pasto.png").convert("RGBA").resize((48, 48))
@@ -993,7 +1018,7 @@ def frutales():
         objetos("granja_platillos2.png", ["guacamole", "agua_limon", "ate_guayaba"], "ui/granja")
 
 
-GRUPOS = {"frutales": frutales, "caminos": caminos, "iconos_milpa": iconos_milpa, "animales_granja": animales_granja, "decoraciones": decoraciones, "granja": granja, "animales_valle": animales_valle, "casa": casa, "guardianes": guardianes, "valle": valle, "zona1": zona1, "personajes": personajes, "ui": ui, "tactil": tactil, "nina_aerea": nina_aerea, "nina_plataformas": nina_plataformas, "retratos": retratos, "filtro": puzzle_filtro, "zona2": zona2, "bitacora": bitacora, "zona3": zona3}
+GRUPOS = {"frutales": frutales, "caminos": caminos, "postes": postes, "iconos_milpa": iconos_milpa, "animales_granja": animales_granja, "decoraciones": decoraciones, "granja": granja, "animales_valle": animales_valle, "casa": casa, "guardianes": guardianes, "valle": valle, "zona1": zona1, "personajes": personajes, "ui": ui, "tactil": tactil, "nina_aerea": nina_aerea, "nina_plataformas": nina_plataformas, "retratos": retratos, "filtro": puzzle_filtro, "zona2": zona2, "bitacora": bitacora, "zona3": zona3}
 
 if __name__ == "__main__":
     for nombre in sys.argv[1:] or GRUPOS:

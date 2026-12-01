@@ -20,6 +20,10 @@ var animales: Array[AnimalValle] = []
 var base := 1.0
 var tamano := 1.0
 var con_gallinero := false
+## 0: en rombo; 1: recto, a lo ancho; 2: recto, a lo largo (botón GIRAR del modo decorar).
+var giro := 0
+## Medio ancho y medio largo del corral recto en cada giro (con tamaño 1).
+const RECTO := [Vector2.ZERO, Vector2(260, 115), Vector2(150, 200)]
 var _cuerpo: StaticBody2D
 ## El comedero va en la orilla de enfrente (lo pone el valle; ver Comedero).
 var comedero: Comedero:
@@ -36,6 +40,7 @@ var clave: String:
 
 func _ready() -> void:
 	add_to_group(&"movible")
+	giro = Granja.giro(clave) % 3
 	# Los tramos se ordenan con lo demás del valle: el de atrás queda detrás de los animales.
 	y_sort_enabled = true
 	_poner_cerca()
@@ -61,7 +66,9 @@ func _poner_cerca() -> void:
 	_acomodar_comedero()
 	_cuerpo = StaticBody2D.new()
 	add_child(_cuerpo)
-	for tramo in [[Vector2(-140, -22), false], [Vector2(140, -22), true], [Vector2(-140, 150), true], [Vector2(140, 150), false]]:
+	if giro > 0:
+		_poner_cerca_recta()
+	for tramo in [] if giro > 0 else [[Vector2(-140, -22), false], [Vector2(140, -22), true], [Vector2(-140, 150), true], [Vector2(140, 150), false]]:
 		var cerca := Sprite2D.new()
 		cerca.texture = CERCA
 		cerca.scale = Vector2(0.66, 0.6) * tamano
@@ -76,18 +83,51 @@ func _poner_cerca() -> void:
 		gallinero.texture = load(GALLINERO)
 		gallinero.scale = Vector2.ONE * ANCHO_GALLINERO * tamano / gallinero.texture.get_width()
 		gallinero.offset = Vector2(0, -gallinero.texture.get_height() / 2.0)
-		gallinero.position = LUGAR_GALLINERO * tamano
+		gallinero.position = lugar_gallinero() * tamano
 		add_child(gallinero)
+
+
+## Corral recto: cuatro hileras de postes, sólidas, ordenadas con los animales.
+func _poner_cerca_recta() -> void:
+	var m: Vector2 = RECTO[giro] * tamano
+	for lado in [[-m, Vector2(m.x, -m.y)], [Vector2(-m.x, m.y), m], [-m, Vector2(-m.x, m.y)], [Vector2(m.x, -m.y), m]]:
+		for poste in PosteCerca.hilera(lado[0], lado[1]):
+			add_child(poste)
+			for forma in poste.formas():
+				forma.position += poste.position
+				_cuerpo.add_child(forma)
+
+
+func lugar_gallinero() -> Vector2:
+	return [LUGAR_GALLINERO, Vector2(-140, 20), Vector2(-40, -30)][giro]
+
+
+## Lo gira sobre su centro, con sus animales adentro.
+func girar() -> void:
+	poner_giro((giro + 1) % 3)
+
+
+func poner_giro(nuevo: int) -> void:
+	if nuevo == giro:
+		return
+	giro = nuevo
+	_poner_cerca()
+	var zona := paseo()
+	for animal in animales:
+		animal.zona_paseo = zona
+		animal.global_position = animal.global_position.clamp(zona.position, zona.end) if animal.visible \
+			else global_position + puerta_local()
+		animal.reiniciar_paseo()
 
 
 func _acomodar_comedero() -> void:
 	if comedero:
-		comedero.position = Vector2(60, 150) * tamano
+		comedero.position = Vector2(60, 150) * tamano if giro == 0 else Vector2(0, RECTO[giro].y * tamano + 26)
 
 
 ## El pie de la rampa del gallinero.
 func puerta_local() -> Vector2:
-	return (LUGAR_GALLINERO + RAMPA) * tamano
+	return (lugar_gallinero() + RAMPA) * tamano
 
 
 ## Con 3 o 4 animales el corral se hace un poco más grande.
@@ -104,12 +144,19 @@ func ajustar(cuantos: int) -> void:
 
 
 func paseo() -> Rect2:
+	if giro > 0:
+		# Dentro de la cerca, dejando lugar para lo alto del dibujo.
+		var medio: Vector2 = RECTO[giro] * tamano - Vector2(45, 35)
+		return Rect2(global_position - medio, medio * 2.0)
 	var tam := PASEO * tamano
 	return Rect2(global_position + Vector2(0, 64) * tamano - tam / 2.0, tam)
 
 
 ## Lo que ocupa la cerca dibujada (cada tramo mide 274 x 184 con tamaño 1).
 func huella() -> Rect2:
+	if giro > 0:
+		var medio: Vector2 = RECTO[giro] * tamano + Vector2(12, 12)
+		return Rect2(global_position - medio, medio * 2.0)
 	return Rect2(global_position + Vector2(-280, -210) * tamano, Vector2(560, 370) * tamano)
 
 

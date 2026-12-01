@@ -17,6 +17,8 @@ const ZONAS := ["rio", "bosque", "lago"]
 const VERSION_GUARDADO := 7
 ## La energía (0-100) se acaba en este número de horas del juego si no se come nada.
 const HORAS_DE_ENERGIA := 36.0
+const HORAS_DE_DESCANSO := 24.0
+const HORAS_DE_LIMPIEZA := 48.0
 ## Reloj del valle: un día completo dura 24 * SEGUNDOS_POR_HORA (unos 12 minutos).
 const SEGUNDOS_POR_HORA := 30.0
 const EMPIEZA_NOCHE := 20.0
@@ -92,6 +94,9 @@ var dia := 1
 var inventario: Dictionary = {}
 var parcelas: Array = []
 var energia := 100.0
+## Como la energía (comida), bajan con las horas: se recuperan durmiendo en la cama y bañándose en el río.
+var descanso := 100.0
+var limpieza := 100.0
 var recetario: Array[String] = []
 var corral: Dictionary = {}
 ## Animales que se compraron en el tianguis (una entrada por animal, con su especie).
@@ -107,6 +112,10 @@ var fogon: Dictionary = {"prendido": false, "horas": 0.0}
 var decoraciones: Dictionary = {"puestas": [], "guardadas": {}}
 ## Dónde puso el jugador el corral y los talleres (id -> [x, y]); si no está, va en su lugar de siempre.
 var posiciones: Dictionary = {}
+## Hacia dónde están girados los corrales y la cerca suelta (clave -> 0, 1, 2...).
+var giros: Dictionary = {}
+## Cerca que puso el jugador ("x,y" del cuadrito -> "cerca" o "porton").
+var cercas: Dictionary = {}
 ## Terrenos del valle que se compraron para agrandar la granja ("columna,fila"; ver Granja.expandir).
 var terrenos: Array[String] = []
 ## Cuadros de la milpa que puso el jugador ("columna,fila"; la parcela i está en el cuadro i) y si ya
@@ -156,6 +165,8 @@ func nueva_partida(nueva_ranura := 1, nuevo_genero := "nino", nuevo_nombre := ""
 	inventario.clear()
 	parcelas.clear()
 	energia = 100.0
+	descanso = 100.0
+	limpieza = 100.0
 	recetario.clear()
 	corral.clear()
 	comprados.clear()
@@ -163,6 +174,8 @@ func nueva_partida(nueva_ranura := 1, nuevo_genero := "nino", nuevo_nombre := ""
 	fogon = {"prendido": false, "horas": 0.0}
 	decoraciones = {"puestas": [], "guardadas": {}}
 	posiciones.clear()
+	giros.clear()
+	cercas.clear()
 	terrenos.clear()
 	milpa.clear()
 	milpa_lista = false
@@ -232,6 +245,8 @@ func _process(delta: float) -> void:
 	# Después del final el guardián se cansa poco a poco (comer recupera la energía).
 	if juego_terminado():
 		energia = maxf(energia - delta / SEGUNDOS_POR_HORA * 100.0 / HORAS_DE_ENERGIA, 0.0)
+		descanso = maxf(descanso - delta / SEGUNDOS_POR_HORA * 100.0 / HORAS_DE_DESCANSO, 0.0)
+		limpieza = maxf(limpieza - delta / SEGUNDOS_POR_HORA * 100.0 / HORAS_DE_LIMPIEZA, 0.0)
 
 
 func avanzar_hora(horas: float) -> void:
@@ -259,6 +274,7 @@ func pasar_la_noche() -> void:
 		dia += 1
 		dia_cambio.emit(dia)
 	hora = HORA_DESPERTAR
+	descanso = 100.0
 	hora_cambio.emit(int(hora))
 	noche_cambio.emit(false)
 
@@ -474,6 +490,8 @@ func a_diccionario() -> Dictionary:
 		"inventario": inventario,
 		"parcelas": parcelas,
 		"energia": energia,
+		"descanso": descanso,
+		"limpieza": limpieza,
 		"recetario": recetario,
 		"corral": corral,
 		"comprados": comprados,
@@ -481,6 +499,8 @@ func a_diccionario() -> Dictionary:
 		"fogon": fogon,
 		"decoraciones": decoraciones,
 		"posiciones": posiciones,
+		"giros": giros,
+		"cercas": cercas,
 		"terrenos": terrenos,
 		"milpa": milpa,
 		"milpa_lista": milpa_lista,
@@ -523,6 +543,8 @@ func desde_diccionario(datos: Dictionary) -> void:
 		inventario[id] = int(datos["inventario"][id])
 	parcelas = datos.get("parcelas", []).duplicate(true)
 	energia = float(datos.get("energia", 100.0))
+	descanso = float(datos.get("descanso", 100.0))
+	limpieza = float(datos.get("limpieza", 100.0))
 	recetario.assign(datos.get("recetario", []))
 	corral = datos.get("corral", {}) if datos.get("corral") is Dictionary else {}
 	comprados.assign(datos.get("comprados", []))
@@ -539,6 +561,8 @@ func desde_diccionario(datos: Dictionary) -> void:
 	milpa.assign(datos.get("milpa", []))
 	milpa_lista = bool(datos.get("milpa_lista", false))
 	frutales = datos.get("frutales", []).duplicate(true) if datos.get("frutales") is Array else []
+	giros = datos.get("giros", {}).duplicate() if datos.get("giros") is Dictionary else {}
+	cercas = datos.get("cercas", {}).duplicate() if datos.get("cercas") is Dictionary else {}
 	caminos = datos.get("caminos", {}).duplicate() if datos.get("caminos") is Dictionary else {}
 	caminos_listos = bool(datos.get("caminos_listos", false))
 	pesca = datos.get("pesca", {"dia": 0, "veces": 0}) if datos.get("pesca") is Dictionary else {"dia": 0, "veces": 0}

@@ -19,6 +19,7 @@ signal fogon_cambio
 signal corral_cambio
 signal terrenos_cambio
 signal caminos_cambio
+signal cercas_cambio
 signal milpa_cambio
 signal frutales_cambio
 
@@ -216,6 +217,8 @@ func fijar_energia(valor: float) -> void:
 ## Con poca energía el guardián camina más despacio (nunca se pierde ni se muere).
 func factor_velocidad() -> float:
 	var factor := 0.65 if Juego.juego_terminado() and Juego.energia < 25.0 else 1.0
+	if Juego.juego_terminado() and Juego.descanso < 25.0:
+		factor *= 0.85
 	return factor * (VELOCIDAD_CABALLO if animales_de("caballo") > 0 else 1.0)
 
 
@@ -890,6 +893,10 @@ func posicion(id: String, por_omision: Vector2) -> Vector2:
 	return Vector2(float(p[0]), float(p[1])) if p.size() == 2 else por_omision
 
 
+func giro(id: String) -> int:
+	return int(Juego.giros.get(id, 0))
+
+
 func fijar_posicion(id: String, pos: Vector2) -> void:
 	Juego.posiciones[id] = [pos.x, pos.y]
 
@@ -1230,6 +1237,44 @@ func abrir_caminos(al_elegir: Callable) -> void:
 			"PINTAR", Juego.hojas >= int(dato["costo"]), 1, func(): cerrar(); al_elegir.call(tipo), dato["dato"]))
 	rejilla.add_child(_tarjeta("camino_quitar", "Quitar camino", {}, "", "QUITAR", true, 1,
 		func(): cerrar(); al_elegir.call("quitar"), "Vuelve a dejar pasto donde había camino."))
+
+
+# ---------------------------------------------------------------- Cercas
+
+func celda_de_clave(clave: String) -> Vector2i:
+	var p := clave.split(",")
+	return Vector2i(int(p[0]), int(p[1]))
+
+
+func cerca_en(celda: Vector2i) -> String:
+	return Juego.cercas.get("%d,%d" % [celda.x, celda.y], "")
+
+
+func poner_cerca(celda: Vector2i, tipo: String) -> bool:
+	if cerca_en(celda) == tipo or not en_la_granja(rect_de_camino(celda)):
+		return false
+	Juego.cercas["%d,%d" % [celda.x, celda.y]] = tipo
+	cercas_cambio.emit()
+	return true
+
+
+func quitar_cerca(celda: Vector2i) -> bool:
+	if not Juego.cercas.erase("%d,%d" % [celda.x, celda.y]):
+		return false
+	cercas_cambio.emit()
+	return true
+
+
+## Elegir qué se pone: `al_elegir(tipo)` recibe "cerca", "porton" o "quitar_cerca".
+func abrir_cercas(al_elegir: Callable) -> void:
+	_abrir("cercas", "Cercas")
+	_contenido.add_child(_texto("Rodea tu granja como quieras: toca o arrastra sobre la cuadrícula. Son gratis.", 24, Color(0.85, 0.95, 0.8)))
+	var rejilla := _rejilla()
+	for dato in [["cerca", "Cerca", "PONER", "No se puede atravesar. Se une sola con la de junto."],
+			["porton", "Portón", "PONER", "Por aquí sí se pasa: deja uno para entrar y salir."],
+			["quitar_cerca", "Quitar cerca", "QUITAR", "Quita la cerca o el portón que toques."]]:
+		rejilla.add_child(_tarjeta(dato[0], dato[1], {}, "", dato[2], true, 1,
+			func(): cerrar(); al_elegir.call(dato[0]), dato[3]))
 
 
 # ---------------------------------------------------------------- Menús (mochila, semillas, cocina)

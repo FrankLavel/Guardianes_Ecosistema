@@ -21,6 +21,9 @@ const ADORNOS_MOVIBLES := ["ArbustoFlores", "Cerca", "Encino", "Oyamel", "Piedra
 const ADORNOS_CHICOS := ["ArbustoFlores", "Piedras", "Tocon"]
 const ADORNO := preload("res://scripts/valle/adorno.gd")
 const MUELLE := Vector2(800, 760)
+## Orilla donde el guardián se baña en el río (y hasta dónde se mete).
+const BANO := Vector2(815, 985)
+const AGUA_BANO := Vector2(672, 985)
 ## Puesto del tianguis, junto al cruce de caminos.
 const TIANGUIS := Vector2(1690, 1075)
 const PUESTO := preload("res://assets/maps/valle/objetos/tianguis.png")
@@ -65,7 +68,6 @@ var pedidos: PedidosAyuda
 var animales: Array[AnimalValle] = []
 var _noche: CanvasModulate
 var _luz_casa: PointLight2D
-var _aviso_hambre := false
 var _suelo_milpa: MilpaSuelo
 ## Un corral por especie (especie -> Corral).
 var corrales: Dictionary = {}
@@ -150,6 +152,8 @@ func _crear_granja() -> void:
 			nodo.position = Granja.posicion("adorno:" + nodo.name, nodo.position)
 			nodo.set_script(ADORNO)
 			nodo.add_to_group(&"movible")
+			if nodo.se_gira and Granja.giro(nodo.clave) > 0:
+				nodo.poner_giro(Granja.giro(nodo.clave) % 4)
 	# Partidas de antes de la granja: se les dan las semillas de las zonas que ya restauraron.
 	for zona in Juego.zonas_completadas:
 		Granja.dar_semillas_de(zona)
@@ -164,6 +168,17 @@ func _crear_granja() -> void:
 	muelle.position = MUELLE
 	muelle.activada.connect(func(_j): pescar())
 	$Objetos.add_child(muelle)
+	var bano: ZonaInteraccion = ESCENA_PUERTA.instantiate()
+	bano.name = "Bano"
+	bano.texto_aviso = "E  Bañarse en el río"
+	bano.position = BANO
+	bano.activada.connect(func(_j): banarse())
+	$Objetos.add_child(bano)
+	var cercas := Cercas.new()
+	cercas.name = "Cercas"
+	cercas.objetos = $Objetos
+	add_child(cercas)
+	Granja.cercas_cambio.connect(_actualizar_prohibido)
 	# Tianguis: pedidos de la gente del valle y venta de semillas.
 	var tianguis: ZonaInteraccion = ESCENA_PUERTA.instantiate()
 	tianguis.name = "Tianguis"
@@ -235,6 +250,11 @@ func _crear_granja() -> void:
 	add_child(caminos)
 	move_child(caminos, $Caminos.get_index() + 1)
 	_actualizar_caminos_viejos()
+	var necesidades := Necesidades.new()
+	necesidades.name = "Necesidades"
+	necesidades.valle = self
+	necesidades.lugares = {"descanso": PUERTA_CASA, "bano": BANO}
+	add_child(necesidades)
 	# Terrenos: la cuadrícula del modo decorar y los que se pueden comprar.
 	var terrenos := Terrenos.new()
 	terrenos.name = "Terrenos"
@@ -481,7 +501,7 @@ func _quitar_adornos(zona: Rect2, solo: Array = []) -> void:
 ## algo que está detrás sin estorbarle. La casa y el puesto ya chocan con su propia base.
 func lugares_fijos(con_milpa := true) -> Array[Rect2]:
 	var lugares: Array[Rect2] = [Rect2(PUERTA_CASA - Vector2(55, 20), Vector2(110, 90)),
-		Rect2(TIANGUIS - Vector2(110, 30), Vector2(220, 80)), Rect2(MUELLE - Vector2(80, 50), Vector2(160, 100)),
+		Rect2(TIANGUIS - Vector2(110, 30), Vector2(220, 80)), Rect2(MUELLE - Vector2(80, 50), Vector2(160, 100)), Rect2(BANO - Vector2(50, 40), Vector2(100, 80)),
 		Rect2($Objetos/Achi.position - Vector2(170, 110), Vector2(340, 200))]
 	for entrada in entradas():
 		if entrada.visible:
@@ -507,6 +527,8 @@ func _actualizar_prohibido() -> void:
 	for nodo in get_tree().get_nodes_in_group(&"movible"):
 		if nodo is Corral or nodo is Taller:
 			zonas.append(nodo.huella().grow(30))
+	for clave: String in Juego.cercas:
+		zonas.append(Granja.rect_de_camino(Granja.celda_de_clave(clave)))
 	for animal in animales:
 		animal.prohibido = zonas.duplicate()
 
@@ -620,6 +642,38 @@ func _actualizar_corral() -> void:
 var _pescando := false
 
 
+## Se mete al río, nada un poco y sale. Sin jabón: lo que se echa al río le llega a los peces.
+func banarse() -> void:
+	if Juego.limpieza > 90.0:
+		avisar("Todavía no te hace falta un baño.")
+		return
+	Juego.entrada_bloqueada = true
+	gara.visible = false
+	var nadador := AnimatedSprite2D.new()
+	nadador.sprite_frames = load(Juego.datos_personaje()["plataformas"])
+	nadador.scale = Vector2.ONE * 0.7
+	nadador.flip_h = true
+	nadador.z_index = 2
+	nadador.global_position = gara.global_position
+	add_child(nadador)
+	nadador.play(&"nadar" if nadador.sprite_frames.has_animation(&"nadar") else &"caminar")
+	Sonido.efecto("chapoteo")
+	var ida := create_tween()
+	ida.tween_property(nadador, "global_position", AGUA_BANO, 1.0)
+	ida.tween_property(nadador, "global_position", AGUA_BANO + Vector2(0, 70), 1.0)
+	ida.tween_callback(func(): Sonido.efecto("chapoteo"))
+	ida.tween_property(nadador, "global_position", AGUA_BANO, 1.0)
+	ida.tween_callback(func(): nadador.flip_h = false)
+	ida.tween_property(nadador, "global_position", gara.global_position, 1.0)
+	await ida.finished
+	nadador.queue_free()
+	gara.visible = true
+	Juego.limpieza = 100.0
+	Juego.entrada_bloqueada = false
+	Juego.guardar()
+	avisar("¡Qué rica está el agua! Sin jabón, para no ensuciar el río de los peces.")
+
+
 func pescar() -> void:
 	if _pescando:
 		return
@@ -724,11 +778,6 @@ func _process(_delta: float) -> void:
 	_noche.color = Juego.color_del_cielo()
 	hud.actualizar_energia(Juego.energia)
 	hud.actualizar_nivel()
-	if Juego.juego_terminado() and Juego.energia < 25.0 and not _aviso_hambre:
-		_aviso_hambre = true
-		avisar("Tienes hambre y caminas más despacio. Come algo de tu mochila (I).")
-	elif Juego.energia >= 25.0:
-		_aviso_hambre = false
 	# La casa enciende su luz desde que empieza a oscurecer.
 	_luz_casa.enabled = Juego.hora >= 19.0 or Juego.hora < 6.0
 
