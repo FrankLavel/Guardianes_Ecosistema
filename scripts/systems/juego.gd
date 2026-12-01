@@ -19,6 +19,9 @@ const VERSION_GUARDADO := 7
 const HORAS_DE_ENERGIA := 36.0
 const HORAS_DE_DESCANSO := 24.0
 const HORAS_DE_LIMPIEZA := 48.0
+## Segundos reales bajo la lluvia sin impermeable para resfriarse, y los que tarda en secarse.
+const SEGUNDOS_EN_MOJARSE := 45.0
+const SEGUNDOS_EN_SECARSE := 30.0
 ## Reloj del valle: un día completo dura 24 * SEGUNDOS_POR_HORA (unos 12 minutos).
 const SEGUNDOS_POR_HORA := 30.0
 const EMPIEZA_NOCHE := 20.0
@@ -97,6 +100,10 @@ var energia := 100.0
 ## Como la energía (comida), bajan con las horas: se recuperan durmiendo en la cama y bañándose en el río.
 var descanso := 100.0
 var limpieza := 100.0
+## Lluvia: si trae puesto el impermeable, qué tan mojado va (100 = se resfría) y si está resfriado.
+var impermeable := false
+var mojado := 0.0
+var resfriado := false
 var recetario: Array[String] = []
 var corral: Dictionary = {}
 ## Animales que se compraron en el tianguis (una entrada por animal, con su especie).
@@ -167,6 +174,9 @@ func nueva_partida(nueva_ranura := 1, nuevo_genero := "nino", nuevo_nombre := ""
 	energia = 100.0
 	descanso = 100.0
 	limpieza = 100.0
+	impermeable = false
+	mojado = 0.0
+	resfriado = false
 	recetario.clear()
 	corral.clear()
 	comprados.clear()
@@ -246,6 +256,7 @@ func _process(delta: float) -> void:
 	if juego_terminado():
 		energia = maxf(energia - delta / SEGUNDOS_POR_HORA * 100.0 / HORAS_DE_ENERGIA, 0.0)
 		descanso = maxf(descanso - delta / SEGUNDOS_POR_HORA * 100.0 / HORAS_DE_DESCANSO, 0.0)
+		mojado = maxf(mojado - delta * 100.0 / SEGUNDOS_EN_SECARSE, 0.0)
 		limpieza = maxf(limpieza - delta / SEGUNDOS_POR_HORA * 100.0 / HORAS_DE_LIMPIEZA, 0.0)
 
 
@@ -275,6 +286,8 @@ func pasar_la_noche() -> void:
 		dia_cambio.emit(dia)
 	hora = HORA_DESPERTAR
 	descanso = 100.0
+	mojado = 0.0
+	resfriado = false
 	hora_cambio.emit(int(hora))
 	noche_cambio.emit(false)
 
@@ -293,6 +306,17 @@ func lluvia_del_dia(cual: int) -> Vector2:
 func lloviendo() -> bool:
 	var horas := lluvia_del_dia(dia)
 	return juego_terminado() and hora >= horas.x and hora < horas.y
+
+
+## Está afuera bajo la lluvia (lo llama el valle). Devuelve true en el momento en que se resfría.
+func mojarse(delta: float) -> bool:
+	if impermeable or not lloviendo():
+		return false
+	mojado = minf(mojado + delta * 100.0 * (1.0 / SEGUNDOS_EN_MOJARSE + 1.0 / SEGUNDOS_EN_SECARSE), 100.0)
+	if mojado < 100.0 or resfriado:
+		return false
+	resfriado = true
+	return true
 
 
 ## "7 de la mañana", "12 del día", "3 de la tarde", "9 de la noche".
@@ -508,6 +532,9 @@ func a_diccionario() -> Dictionary:
 		"energia": energia,
 		"descanso": descanso,
 		"limpieza": limpieza,
+		"impermeable": impermeable,
+		"mojado": mojado,
+		"resfriado": resfriado,
 		"recetario": recetario,
 		"corral": corral,
 		"comprados": comprados,
@@ -561,6 +588,9 @@ func desde_diccionario(datos: Dictionary) -> void:
 	energia = float(datos.get("energia", 100.0))
 	descanso = float(datos.get("descanso", 100.0))
 	limpieza = float(datos.get("limpieza", 100.0))
+	impermeable = bool(datos.get("impermeable", false))
+	mojado = float(datos.get("mojado", 0.0))
+	resfriado = bool(datos.get("resfriado", false))
 	recetario.assign(datos.get("recetario", []))
 	corral = datos.get("corral", {}) if datos.get("corral") is Dictionary else {}
 	comprados.assign(datos.get("comprados", []))

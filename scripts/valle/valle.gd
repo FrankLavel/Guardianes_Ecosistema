@@ -237,6 +237,17 @@ func _crear_granja() -> void:
 	boton.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	boton.pressed.connect(func(): decorador.salir() if decorador.activo else decorador.entrar())
 	hud.add_child(boton)
+	# Solo sale cuando llueve, junto a DECORAR.
+	_boton_impermeable = Button.new()
+	_boton_impermeable.add_theme_font_size_override("font_size", 24)
+	_boton_impermeable.focus_mode = Control.FOCUS_NONE
+	_boton_impermeable.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 80 if Tactil.activo else 24)
+	_boton_impermeable.offset_right -= 230
+	_boton_impermeable.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_boton_impermeable.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_boton_impermeable.pressed.connect(cambiar_impermeable)
+	_boton_impermeable.visible = false
+	hud.add_child(_boton_impermeable)
 	# Caminos rectos: los que pinta el jugador. La primera vez se ponen unos que unen la casa con el
 	# tianguis, el muelle y la milpa (en lugar de los caminos chuecos de antes).
 	if not Juego.caminos_listos:
@@ -422,6 +433,8 @@ func _buscar_lugar(corral: Corral) -> void:
 
 ## De noche las aves se meten a su gallinero y en la mañana salen (los demás se quedan en su corral).
 func _dormir_aves(es_noche: bool, al_instante := false) -> void:
+	# También se meten cuando llueve.
+	es_noche = es_noche or Juego.lloviendo()
 	for corral: Corral in corrales.values():
 		if not corral.con_gallinero:
 			continue
@@ -647,7 +660,11 @@ func _atender_corral_entero(corral: Corral) -> void:
 	for producto in hecho["recogido"]:
 		Granja.mostrar_recogida(producto, int(hecho["recogido"][producto]), corral.comedero.global_position + Vector2(0, -40), fila)
 		fila += 1
-	if int(hecho["comieron"]) > 0:
+	if int(hecho["tapados"]) > 0:
+		avisar("Tapaste a tus animales para que no se resfríen." + (" También comieron." if int(hecho["comieron"]) > 0 else ""))
+	elif int(hecho["resfriados"]) > 0:
+		avisar("Hay animales resfriados por la lluvia. Dales manzanilla o hierbabuena.")
+	elif int(hecho["comieron"]) > 0:
 		avisar("Les diste de comer a %d. Mañana tendrán más." % int(hecho["comieron"]))
 	elif hecho["recogido"].is_empty():
 		avisar("Ya comieron hoy. Vuelve mañana para recoger lo que den.")
@@ -659,7 +676,13 @@ func _actualizar_corral() -> void:
 	for animal in _animales_de_corral():
 		var estado: Dictionary = Juego.corral.get(animal.get_meta(&"corral"), {"comio": -1, "listo": false})
 		var producto: String = Granja.datos["corral"][animal.especie]["producto"]
-		if estado["listo"] and not producto.is_empty():
+		var id: String = animal.get_meta(&"corral")
+		animal.mostrar_cobija(Granja.tapado(id))
+		if Granja.necesita_cobija(id):
+			animal.mostrar_burbuja(Granja.icono("cobija"))
+		elif Granja.animal_resfriado(id):
+			animal.mostrar_burbuja(Granja.icono("te_manzanilla"))
+		elif estado["listo"] and not producto.is_empty():
 			animal.mostrar_burbuja(Granja.icono(producto))
 		elif int(estado["comio"]) != Juego.dia:
 			# Si ayer tampoco comió se ve triste; si no, nada más tiene hambre.
@@ -678,7 +701,46 @@ func _actualizar_corral() -> void:
 ## y solo se pueden sacar PESCA_POR_DIA peces al día.
 var _pescando := false
 var _llueve := false
+var _boton_impermeable: Button
+const IMPERMEABLE := preload("res://shaders/impermeable.gdshader")
 var _nublado := 0.0
+
+
+## Con lluvia los venados y las garzas se van debajo del árbol más cercano.
+func _resguardar_animales() -> void:
+	_dormir_aves(Juego.es_de_noche)
+	for animal in animales:
+		animal.refugio = Vector2.ZERO
+		if animal.especie not in ["venado", "garza"]:
+			continue
+		var mejor := INF
+		for nodo in $Objetos.get_children():
+			if nodo is StaticBody2D and String(nodo.name).rstrip("0123456789") in ["Encino", "Oyamel", "Sabino"]:
+				var pie: Vector2 = nodo.position + Vector2(0, 14)
+				if animal.global_position.distance_to(pie) < mejor and not animal._pisa_prohibido(pie):
+					mejor = animal.global_position.distance_to(pie)
+					animal.refugio = pie
+
+
+func cambiar_impermeable() -> void:
+	Juego.impermeable = not Juego.impermeable
+	Sonido.efecto("boton")
+	avisar("Te pusiste el impermeable: ya no te mojas." if Juego.impermeable else "Te quitaste el impermeable. ¡Cuidado con mojarte!")
+
+
+## Con impermeable se ve amarillo; mojado se ve azulado.
+func _vestir(puesto: bool) -> void:
+	_boton_impermeable.text = "QUITAR IMPERMEABLE" if Juego.impermeable else "IMPERMEABLE"
+	if puesto != (gara.sprite.material != null):
+		gara.sprite.material = null
+		if puesto:
+			var tela := ShaderMaterial.new()
+			tela.shader = IMPERMEABLE
+			tela.set_shader_parameter("centro", gara.sprite.offset.y)
+			tela.set_shader_parameter("hombro", 0.5 if Juego.genero == "nina" else 0.45)
+			tela.set_shader_parameter("frente", 0.37 if Juego.genero == "nina" else 0.29)
+			gara.sprite.material = tela
+	gara.sprite.modulate = Color.WHITE.lerp(Color(0.65, 0.78, 1.0), Juego.mojado / 100.0)
 
 
 ## Se mete al río, nada un poco y sale. Sin jabón: lo que se echa al río le llega a los peces.
@@ -821,7 +883,17 @@ func _process(delta: float) -> void:
 		_llueve = llueve
 		_al_cambiar_noche(Juego.es_de_noche)
 		hud.actualizar_reloj()
-		avisar("¡Empezó a llover! La lluvia riega tu milpa." if llueve else "Dejó de llover.")
+		avisar("¡Empezó a llover! La lluvia riega tu milpa. Ponte el impermeable y tapa a tus animales." if llueve
+			else "Dejó de llover.")
+		_resguardar_animales()
+		_actualizar_corral()
+	if not llueve:
+		Juego.impermeable = false
+	if _boton_impermeable:
+		_boton_impermeable.visible = llueve and not decorador.activo
+		_vestir(Juego.impermeable and llueve)
+	if llueve and Juego.reloj_corre() and Juego.mojarse(delta):
+		avisar(Necesidades.AVISOS["resfriado"])
 	if llueve:
 		Granja.regar_con_lluvia()
 	hud.actualizar_energia(Juego.energia)

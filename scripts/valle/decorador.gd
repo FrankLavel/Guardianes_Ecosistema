@@ -137,6 +137,11 @@ func _punto() -> Vector2:
 	return get_canvas_transform().affine_inverse() * _en_pantalla
 
 
+## Donde va lo que se trae en la mano: alineado a media cuadrícula, para que todo quede parejo.
+func _destino() -> Vector2:
+	return (_punto() + _agarre).snapped(Vector2.ONE * 25.0)
+
+
 func _unhandled_input(evento: InputEvent) -> void:
 	if not activo:
 		if evento.is_action_pressed("decorar") and puede_abrir():
@@ -160,7 +165,7 @@ func _unhandled_input(evento: InputEvent) -> void:
 			_presionado = false
 			if _cargando and (_movido or _ya_en_mano):
 				# Al levantar el dedo se suelta ahí (si no cabe, se queda en la mano).
-				_mover(_cargando, _punto() + _agarre)
+				_mover(_cargando, _destino())
 				_cabe = cabe(_cargando)
 				_soltar()
 			elif not _cargando and not _movido and Granja.se_puede_expandir(Granja.celda_de(_punto())):
@@ -192,7 +197,7 @@ func _process(_delta: float) -> void:
 		queue_redraw()
 	if _cargando == null:
 		return
-	_mover(_cargando, _punto() + _agarre)
+	_mover(_cargando, _destino())
 	_cabe = cabe(_cargando)
 	_cargando.modulate = VERDE if _cabe else ROJO
 
@@ -263,7 +268,8 @@ func _soltar() -> void:
 		else:
 			nodo.puesta["x"] = pos.x
 			nodo.puesta["y"] = pos.y
-		nodo.puesta["girada"] = nodo.girada
+		nodo.puesta["giro"] = nodo.giro
+		nodo.puesta.erase("girada")
 	elif nodo is Frutal:
 		if _nueva:
 			nodo.puesta = Granja.plantar_frutal(nodo.id, pos)
@@ -305,10 +311,7 @@ func _regresar_o_terminar() -> void:
 
 ## Voltea la decoración que va en la mano (como en un espejo).
 func girar() -> void:
-	if _cargando is Decoracion:
-		_cargando.girada = not _cargando.girada
-		Sonido.efecto("boton")
-	elif _se_gira(_cargando):
+	if _se_gira(_cargando):
 		_cargando.girar()
 		Sonido.efecto("boton")
 

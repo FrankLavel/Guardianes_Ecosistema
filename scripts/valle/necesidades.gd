@@ -4,9 +4,12 @@ extends Node2D
 ## y, si hay que ir a un lugar, una flecha que apunta hacia allá. Solo después de restaurar el valle.
 
 const BAJO := 25.0
+const TE := preload("res://assets/ui/granja/te_manzanilla.png")
 const COMIDA := preload("res://assets/ui/granja/elote_asado.png")
 ## Qué avisa cada una y cada cuántos segundos se repite mientras siga baja.
 const AVISOS := {
+	"lluvia": "Está lloviendo: si te mojas puedes enfermarte. Toca IMPERMEABLE o resguárdate en tu casa.",
+	"resfriado": "Te resfriaste por mojarte. Tómate un té de manzanilla o duerme bien en tu cama.",
 	"comida": "Tienes hambre y caminas más despacio. Abre tu mochila (I) y come algo.",
 	"descanso": "Tienes sueño. Sigue la flecha a tu casa y descansa en la cama.",
 	"bano": "Ya te hace falta un baño. Sigue la flecha hasta el río.",
@@ -29,6 +32,10 @@ func _ready() -> void:
 static func urgente() -> String:
 	if not Juego.juego_terminado():
 		return ""
+	if Juego.lloviendo() and not Juego.impermeable:
+		return "lluvia"
+	if Juego.resfriado:
+		return "resfriado"
 	var peor := ""
 	var menor := BAJO
 	for par in [["comida", Juego.energia], ["descanso", Juego.descanso], ["bano", Juego.limpieza]]:
@@ -70,10 +77,14 @@ func _draw() -> void:
 				var lado := 6.0 + k * 3.0
 				var o := c + Vector2(-13 + k * 8, 9 - k * 9)
 				draw_polyline([o + Vector2(0, -lado), o + Vector2(lado, -lado), o, o + Vector2(lado, 0)], Color(0.25, 0.3, 0.65), 3.0)
+		"resfriado":
+			draw_texture_rect(TE, Rect2(c - Vector2(17, 17), Vector2(34, 34)), false)
+		"lluvia":
+			# Cuánto va mojado: la orilla del globito se llena de azul.
+			draw_arc(c, 20, -PI / 2, -PI / 2 + TAU * Juego.mojado / 100.0, 32, Color(0.2, 0.55, 0.9), 5.0)
+			_gota(c, 0.8)
 		"bano":
-			draw_circle(c + Vector2(0, 5), 10, Color(0.2, 0.55, 0.9))
-			draw_colored_polygon([c + Vector2(-9, 1), c + Vector2(0, -16), c + Vector2(9, 1)], Color(0.2, 0.55, 0.9))
-			draw_circle(c + Vector2(-3, 6), 3, Color(0.8, 0.95, 1))
+			_gota(c, 1.0)
 	if not lugares.has(_cual):
 		return
 	var rumbo: Vector2 = lugares[_cual] - global_position
@@ -84,3 +95,9 @@ func _draw() -> void:
 	var lado := dir.orthogonal()
 	draw_colored_polygon([punta + dir * 20, punta - dir * 12 + lado * 17, punta - dir * 12 - lado * 17], Color(0.12, 0.07, 0.03))
 	draw_colored_polygon([punta + dir * 14, punta - dir * 8 + lado * 11, punta - dir * 8 - lado * 11], Color(1, 0.84, 0.3))
+
+
+func _gota(c: Vector2, k: float) -> void:
+	draw_circle(c + Vector2(0, 5) * k, 10 * k, Color(0.2, 0.55, 0.9))
+	draw_colored_polygon([c + Vector2(-9, 1) * k, c + Vector2(0, -16) * k, c + Vector2(9, 1) * k], Color(0.2, 0.55, 0.9))
+	draw_circle(c + Vector2(-3, 6) * k, 3 * k, Color(0.8, 0.95, 1))

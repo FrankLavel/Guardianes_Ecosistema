@@ -98,6 +98,11 @@ var _capa_cocina: Control
 var _fondo: Control
 var _titulo: Label
 var _contenido: VBoxContainer
+var _desplazar: ScrollContainer
+var _dedo_lista := -1
+var _inicio_lista := 0.0
+var _lista_antes := 0
+var _arrastra_lista := false
 var _cerrar: Button
 
 
@@ -219,6 +224,8 @@ func factor_velocidad() -> float:
 	var factor := 0.65 if Juego.juego_terminado() and Juego.energia < 25.0 else 1.0
 	if Juego.juego_terminado() and Juego.descanso < 25.0:
 		factor *= 0.85
+	if Juego.resfriado:
+		factor *= 0.8
 	return factor * (VELOCIDAD_CABALLO if animales_de("caballo") > 0 else 1.0)
 
 
@@ -227,6 +234,9 @@ func comer(id: String) -> bool:
 	if energia <= 0 or not quitar(id):
 		return false
 	fijar_energia(Juego.energia + energia)
+	# El té de manzanilla quita el resfriado.
+	if id == "te_manzanilla":
+		Juego.resfriado = false
 	Sonido.efecto("correcto")
 	return true
 
@@ -442,12 +452,41 @@ func textura_planta(i: int) -> Texture2D:
 
 ## Cada mañana el corral da huevos y leche (las plantas silvestres cambian solas al pedirlas).
 func nuevo_dia() -> void:
+	var llovio := Juego.juego_terminado() and Juego.lluvia_del_dia(Juego.dia - 1) != Vector2.ZERO
+	for animal in animales_del_corral():
+		# Los que se quedaron sin cobija bajo la lluvia amanecen resfriados.
+		if llovio and se_moja(animal) and not _tapado(animal, Juego.dia - 1):
+			if not Juego.corral.has(animal):
+				Juego.corral[animal] = {"comio": -1, "listo": false}
+			Juego.corral[animal]["resfriado"] = Juego.dia
 	for animal in Juego.corral:
 		if int(Juego.corral[animal].get("comio", -1)) == Juego.dia - 1:
 			Juego.corral[animal]["listo"] = true
 
 
 # ---------------------------------------------------------------- Corral
+
+## Las aves se meten solas a su gallinero; los demás se mojan si nadie los tapa.
+func se_moja(animal: String) -> bool:
+	return especie_de(animal) not in ["gallina", "guajolote"]
+
+
+func _tapado(animal: String, dia: int) -> bool:
+	return int(Juego.corral.get(animal, {}).get("tapado", -1)) == dia
+
+
+func tapado(animal: String) -> bool:
+	return _tapado(animal, Juego.dia) and Juego.lloviendo()
+
+
+func necesita_cobija(animal: String) -> bool:
+	return Juego.lloviendo() and se_moja(animal) and not _tapado(animal, Juego.dia)
+
+
+## Solo dura ese día: si no se le cura, mañana ya se siente mejor.
+func animal_resfriado(animal: String) -> bool:
+	return int(Juego.corral.get(animal, {}).get("resfriado", -1)) == Juego.dia
+
 
 ## Cuántos animales de una especie hay: el que regala el nivel (la gallina desde el principio, la cabra y
 ## el guajolote al subir) más los que se compraron.
@@ -493,7 +532,17 @@ func comprar_animal(especie: String) -> bool:
 func atender_todos(animales: Array[String]) -> Dictionary:
 	var recogido := {}
 	var comieron := 0
+	var tapados := 0
+	var resfriados := 0
 	for animal in animales:
+		if necesita_cobija(animal):
+			atender(animal)
+			tapados += 1
+		if animal_resfriado(animal):
+			atender(animal)
+		if animal_resfriado(animal):
+			resfriados += 1
+			continue
 		var producto: String = datos["corral"][especie_de(animal)]["producto"]
 		var antes := cantidad(producto) if not producto.is_empty() else 0
 		var estado: Dictionary = Juego.corral.get(animal, {"comio": -1, "listo": false})
@@ -505,7 +554,7 @@ func atender_todos(animales: Array[String]) -> Dictionary:
 			atender(animal)
 		if not comio_antes and int(Juego.corral[animal]["comio"]) == Juego.dia:
 			comieron += 1
-	return {"recogido": recogido, "comieron": comieron}
+	return {"recogido": recogido, "comieron": comieron, "tapados": tapados, "resfriados": resfriados}
 
 
 ## Hablar con un animal del corral: si tiene huevo, leche, abono o lana se recoge; si no ha comido hoy
@@ -513,6 +562,17 @@ func atender_todos(animales: Array[String]) -> Dictionary:
 func atender(animal: String) -> String:
 	var estado: Dictionary = Juego.corral.get(animal, {"comio": -1, "listo": false})
 	Juego.corral[animal] = estado
+	if necesita_cobija(animal):
+		estado["tapado"] = Juego.dia
+		Sonido.efecto("correcto")
+		return "Lo tapaste con una cobija para que no se resfríe."
+	if animal_resfriado(animal):
+		if not (quitar("manzanilla") or quitar("hierbabuena")):
+			return "Está resfriado por la lluvia. Dale manzanilla o hierbabuena; si no, mañana se sentirá mejor."
+		estado.erase("resfriado")
+		Sonido.efecto("correcto")
+		dar_xp(int(datos["xp"]["corral"]))
+		return "Le diste una hierba medicinal. ¡Ya se siente mejor!"
 	var dato: Dictionary = datos["corral"][especie_de(animal)]
 	var producto: String = dato["producto"]
 	if producto.is_empty():
@@ -1291,6 +1351,29 @@ func abrir_cercas(al_elegir: Callable) -> void:
 
 # ---------------------------------------------------------------- Menús (mochila, semillas, cocina)
 
+## Arrastrar el dedo en cualquier parte de la lista la mueve. Si se arrastró, al levantarlo no se presiona
+## el botón donde empezó.
+func _input(evento: InputEvent) -> void:
+	if abierto.is_empty() or not _fondo.visible:
+		_dedo_lista = -1
+		return
+	if evento is InputEventScreenTouch:
+		if evento.pressed and _dedo_lista < 0 and _desplazar.get_global_rect().has_point(evento.position):
+			_dedo_lista = evento.index
+			_inicio_lista = evento.position.y
+			_lista_antes = _desplazar.scroll_vertical
+			_arrastra_lista = false
+		elif not evento.pressed and evento.index == _dedo_lista:
+			_dedo_lista = -1
+	elif evento is InputEventScreenDrag and evento.index == _dedo_lista:
+		var recorrido: float = _inicio_lista - evento.position.y
+		if not _arrastra_lista and absf(recorrido) > 16.0:
+			_arrastra_lista = true
+			_contenido.propagate_notification(Control.NOTIFICATION_SCROLL_BEGIN)
+		if _arrastra_lista:
+			_desplazar.scroll_vertical = _lista_antes + int(recorrido)
+
+
 func _unhandled_input(evento: InputEvent) -> void:
 	if evento.is_action_pressed("mochila"):
 		if abierto == "mochila":
@@ -1840,6 +1923,9 @@ func cerrar() -> void:
 
 
 func _abrir(tipo: String, titulo: String) -> void:
+	# Al volver a abrir el mismo (p. ej. después de comer) se queda donde iba.
+	if tipo != abierto:
+		_desplazar.scroll_vertical = 0
 	abierto = tipo
 	_titulo.text = titulo
 	for hijo in _contenido.get_children():
@@ -1891,6 +1977,10 @@ func _construir_panel() -> void:
 	desplazar.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	desplazar.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	vbox.add_child(desplazar)
+	# El arrastre con el dedo lo hace _input: el de Godot no recibe el toque que cae en las tarjetas o en sus
+	# botones. Con esta distancia nunca se activa el suyo (se moverían los dos).
+	desplazar.scroll_deadzone = 100000
+	_desplazar = desplazar
 	_contenido = VBoxContainer.new()
 	_contenido.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_contenido.add_theme_constant_override("separation", 10)

@@ -43,6 +43,10 @@ var _burbuja: Panel
 const CORAZON := preload("res://assets/ui/granja/corazon.png")
 ## Ya comió hoy (los del corral).
 var contento := false
+## Dónde se resguarda de la lluvia (Vector2.ZERO = en ningún lado).
+var refugio := Vector2.ZERO
+const COBIJA := preload("res://assets/ui/granja/cobija_puesta.png")
+var _cobija: Sprite2D
 var _falta_corazon := randf_range(2.0, 10.0)
 
 @onready var sprite: AnimatedSprite2D = $Sprite
@@ -90,7 +94,8 @@ func _physics_process(delta: float) -> void:
 		_animar(Vector2.ZERO)
 		return
 	# De noche los que pasean se echan a dormir; las mariposas se van a descansar a los árboles.
-	var dormido := Juego.es_de_noche and estado == Estado.PASEO
+	var llueve := Juego.lloviendo()
+	var dormido := (Juego.es_de_noche or (vuela and llueve)) and estado == Estado.PASEO
 	if dormido != _dormido:
 		_dormido = dormido
 		sprite.visible = not (dormido and vuela)
@@ -119,6 +124,9 @@ func _physics_process(delta: float) -> void:
 
 
 func _pasear(delta: float) -> Vector2:
+	# Con lluvia se va debajo de su árbol y ahí espera.
+	if refugio != Vector2.ZERO and Juego.lloviendo():
+		return _mover_hacia(refugio, velocidad * 1.5, delta)
 	if _pausa > 0.0:
 		_pausa -= delta
 		return Vector2.ZERO
@@ -227,6 +235,20 @@ func mostrar_burbuja(textura: Texture2D) -> void:
 func burbuja_contiene(punto: Vector2) -> bool:
 	return visible and _burbuja != null and _burbuja.visible \
 		and Rect2(global_position + _burbuja.position, _burbuja.size).grow(16).has_point(punto)
+
+
+## Cobija de sarape sobre el lomo, mientras llueve.
+func mostrar_cobija(si: bool) -> void:
+	if _cobija == null and si:
+		_cobija = Sprite2D.new()
+		_cobija.texture = COBIJA
+		var cuadro := cuadros.get_frame_texture(anim_quieto, 0)
+		var tam := Vector2(cuadro.get_image().get_used_rect().size) * escala
+		_cobija.scale = Vector2(tam.x * 0.46, tam.y * 0.42) / COBIJA.get_size()
+		_cobija.position = Vector2(0, -tam.y * 0.52)
+		add_child(_cobija)
+	if _cobija:
+		_cobija.visible = si
 
 
 ## Un corazón que sube: está contento.

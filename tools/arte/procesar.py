@@ -997,6 +997,69 @@ def animos() -> None:
     guardar(img.resize((96, 96), Image.Resampling.NEAREST), ASSETS / "ui/granja/triste.png")
 
 
+def lluvia() -> None:
+    """Cobija de sarape (ícono y puesta sobre el lomo) y la banca vista de frente, de atrás y de lado."""
+    def sarape(w: int, h: int) -> Image.Image:
+        img = Image.new("RGBA", (w, h))
+        d = ImageDraw.Draw(img)
+        d.rounded_rectangle((0, 0, w - 1, h - 1), 3, fill=(48, 22, 26, 255))
+        colores = [(196, 44, 58), (238, 178, 52), (30, 132, 128), (196, 44, 58), (245, 235, 205), (196, 44, 58)]
+        for i in range(1, w - 1):
+            d.line((i, 1, i, h - 2), fill=(*colores[(i // 3) % len(colores)], 255))
+        return img
+    guardar(sarape(32, 22).resize((96, 66), Image.Resampling.NEAREST), ASSETS / "ui/granja/cobija_puesta.png")
+    icono = Image.new("RGBA", (32, 32))
+    icono.alpha_composite(sarape(28, 20), (2, 6))
+    guardar(icono.resize((96, 96), Image.Resampling.NEAREST), ASSETS / "ui/granja/cobija.png")
+
+    negro, oscuro, medio, claro = (40, 24, 16, 255), (84, 54, 34, 255), (133, 92, 58, 255), (176, 130, 86, 255)
+
+    def tabla(d: ImageDraw.ImageDraw, x0: int, y0: int, x1: int, y1: int, vertical=False) -> None:
+        d.rectangle((x0, y0, x1, y1), fill=negro)
+        d.rectangle((x0 + 1, y0 + 1, x1 - 1, y1 - 1), fill=medio)
+        if vertical:
+            d.line((x0 + 1, y0 + 1, x0 + 1, y1 - 1), fill=claro)
+            d.line((x1 - 1, y0 + 1, x1 - 1, y1 - 1), fill=oscuro)
+        else:
+            d.line((x0 + 1, y0 + 1, x1 - 1, y0 + 1), fill=claro)
+            d.line((x0 + 1, y1 - 1, x1 - 1, y1 - 1), fill=oscuro)
+            d.line((x0 + 6, y0 + 3, x0 + 14, y0 + 3), fill=oscuro)
+            d.line((x1 - 16, y0 + 2, x1 - 8, y0 + 2), fill=oscuro)
+
+    piezas = {}
+    # Un pixel del dibujo = 2 pixeles del juego; se guarda al triple.
+    frente = Image.new("RGBA", (42, 34))
+    d = ImageDraw.Draw(frente)
+    for x in (3, 34):
+        tabla(d, x, 0, x + 4, 26, True)
+    tabla(d, 0, 3, 41, 8)
+    tabla(d, 0, 9, 41, 14)
+    for x in (2, 35):
+        tabla(d, x, 22, x + 4, 33, True)
+    tabla(d, 0, 17, 41, 21)
+    tabla(d, 0, 21, 41, 25)
+    piezas["banca_frente"] = frente
+    atras = Image.new("RGBA", (42, 32))
+    d = ImageDraw.Draw(atras)
+    tabla(d, 1, 14, 40, 20)
+    tabla(d, 0, 4, 41, 9)
+    tabla(d, 0, 11, 41, 16)
+    for x in (4, 33):
+        tabla(d, x, 0, x + 4, 31, True)
+    piezas["banca_atras"] = atras
+    lado = Image.new("RGBA", (20, 44))
+    d = ImageDraw.Draw(lado)
+    for x in (2, 14):
+        tabla(d, x, 32, x + 4, 43, True)
+    tabla(d, 5, 12, 11, 37, True)
+    tabla(d, 11, 12, 18, 37, True)
+    tabla(d, 0, 2, 5, 33, True)
+    tabla(d, 0, 0, 5, 4)
+    piezas["banca_lado"] = lado
+    for nombre, img in piezas.items():
+        guardar(img.resize((img.width * 6, img.height * 6), Image.Resampling.NEAREST), ASSETS / "maps/valle/decoraciones" / f"{nombre}.png")
+
+
 def iconos_milpa() -> None:
     """Íconos de la tierra de la milpa: un cuadro arado sobre el pasto, solo, con + y con una cruz."""
     pasto = Image.open(ASSETS / "maps/valle/texturas/pasto.png").convert("RGBA").resize((48, 48))
@@ -1039,7 +1102,7 @@ def frutales():
         objetos("granja_platillos2.png", ["guacamole", "agua_limon", "ate_guayaba"], "ui/granja")
 
 
-GRUPOS = {"frutales": frutales, "caminos": caminos, "postes": postes, "animos": animos, "iconos_milpa": iconos_milpa, "animales_granja": animales_granja, "decoraciones": decoraciones, "granja": granja, "animales_valle": animales_valle, "casa": casa, "guardianes": guardianes, "valle": valle, "zona1": zona1, "personajes": personajes, "ui": ui, "tactil": tactil, "nina_aerea": nina_aerea, "nina_plataformas": nina_plataformas, "retratos": retratos, "filtro": puzzle_filtro, "zona2": zona2, "bitacora": bitacora, "zona3": zona3}
+GRUPOS = {"frutales": frutales, "caminos": caminos, "postes": postes, "lluvia": lluvia, "animos": animos, "iconos_milpa": iconos_milpa, "animales_granja": animales_granja, "decoraciones": decoraciones, "granja": granja, "animales_valle": animales_valle, "casa": casa, "guardianes": guardianes, "valle": valle, "zona1": zona1, "personajes": personajes, "ui": ui, "tactil": tactil, "nina_aerea": nina_aerea, "nina_plataformas": nina_plataformas, "retratos": retratos, "filtro": puzzle_filtro, "zona2": zona2, "bitacora": bitacora, "zona3": zona3}
 
 if __name__ == "__main__":
     for nombre in sys.argv[1:] or GRUPOS:

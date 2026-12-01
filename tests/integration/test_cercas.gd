@@ -156,3 +156,104 @@ func test_neblina_y_luciernagas_a_su_hora() -> void:
 	assert_eq(Clima.neblina_a(12.0), 0.0)
 	assert_true(Clima.hay_luciernagas(22.0))
 	assert_false(Clima.hay_luciernagas(12.0))
+
+
+func _que_llueva() -> void:
+	Juego.dia = 2
+	while Juego.lluvia_del_dia(Juego.dia) == Vector2.ZERO:
+		Juego.dia += 1
+	Juego.hora = Juego.lluvia_del_dia(Juego.dia).x + 0.2
+	await wait_process_frames(3)
+
+
+func test_sin_impermeable_se_moja_y_se_resfria_y_el_te_lo_cura() -> void:
+	await _que_llueva()
+	assert_eq(Necesidades.urgente(), "lluvia")
+	Juego.impermeable = true
+	assert_false(Juego.mojarse(60.0))
+	assert_eq(Juego.mojado, 0.0, "Con impermeable no se moja")
+	assert_ne(Necesidades.urgente(), "lluvia")
+	Juego.impermeable = false
+	assert_true(Juego.mojarse(60.0), "Se resfría")
+	assert_lt(Granja.factor_velocidad(), 1.0)
+	Granja.dar("te_manzanilla", 1)
+	Granja.comer("te_manzanilla")
+	assert_false(Juego.resfriado)
+	Juego.resfriado = true
+	Juego.pasar_la_noche()
+	assert_false(Juego.resfriado, "Dormir también lo cura")
+
+
+func test_al_dejar_de_llover_se_quita_el_impermeable() -> void:
+	await _que_llueva()
+	valle.cambiar_impermeable()
+	await wait_process_frames(2)
+	assert_not_null(valle.gara.sprite.material)
+	Juego.hora = Juego.lluvia_del_dia(Juego.dia).y + 0.1
+	await wait_process_frames(3)
+	assert_false(Juego.impermeable)
+	assert_null(valle.gara.sprite.material)
+
+
+func test_con_lluvia_las_aves_se_meten_y_la_cabra_necesita_cobija() -> void:
+	Juego.comprados.append("cabra")
+	await _que_llueva()
+	assert_false(Granja.necesita_cobija("gallina"))
+	assert_true(Granja.necesita_cobija("cabra"))
+	Granja.atender("cabra")
+	assert_false(Granja.necesita_cobija("cabra"))
+	assert_true(Granja.tapado("cabra"))
+	Juego.dia += 1
+	Granja.nuevo_dia()
+	assert_false(Granja.animal_resfriado("cabra"), "La que taparon no se enferma")
+	Juego.comprados.erase("cabra")
+
+
+func test_la_cabra_sin_cobija_amanece_resfriada_y_se_cura() -> void:
+	Juego.comprados.append("cabra")
+	await _que_llueva()
+	Juego.dia += 1
+	Granja.nuevo_dia()
+	assert_true(Granja.animal_resfriado("cabra"))
+	assert_false(Granja.animal_resfriado("gallina"))
+	Juego.hora = 23.0
+	Granja.atender("cabra")
+	assert_true(Granja.animal_resfriado("cabra"), "Sin hierba no se cura")
+	Granja.dar("manzanilla", 1)
+	Granja.atender("cabra")
+	assert_false(Granja.animal_resfriado("cabra"))
+	Juego.comprados.erase("cabra")
+
+
+func test_la_banca_gira_hacia_todos_lados() -> void:
+	var banca := Decoracion.new()
+	banca.id = "banca"
+	banca.puesta = {"id": "banca", "girada": true}
+	add_child_autofree(banca)
+	assert_true(banca._dibujo.flip_h, "Las volteadas de antes siguen igual")
+	var vistas := {}
+	for k in 6:
+		banca.girar()
+		vistas[[banca._dibujo.texture.resource_path, banca._dibujo.flip_h]] = true
+	assert_eq(vistas.size(), 6)
+
+
+func test_la_lista_de_los_menus_se_mueve_con_el_dedo() -> void:
+	Granja.abrir_tienda_decoraciones(func(_id): pass)
+	await wait_process_frames(3)
+	var centro: Vector2 = Granja._desplazar.get_global_rect().get_center()
+	var toque := InputEventScreenTouch.new()
+	toque.pressed = true
+	toque.position = centro
+	Granja._input(toque)
+	var arrastre := InputEventScreenDrag.new()
+	arrastre.position = centro - Vector2(0, 120)
+	Granja._input(arrastre)
+	assert_eq(Granja._desplazar.scroll_vertical, 120)
+	arrastre.position = centro - Vector2(0, 40)
+	Granja._input(arrastre)
+	assert_eq(Granja._desplazar.scroll_vertical, 40, "También sube")
+	toque.pressed = false
+	Granja._input(toque)
+	Granja.cerrar()
+	await wait_process_frames(2)
