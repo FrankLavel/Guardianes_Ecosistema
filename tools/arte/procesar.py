@@ -998,7 +998,7 @@ def animos() -> None:
 
 
 def lluvia() -> None:
-    """Cobija de sarape (ícono y puesta sobre el lomo) y la banca vista de frente, de atrás y de lado."""
+    """Cobija de sarape (ícono y puesta sobre el lomo)."""
     def sarape(w: int, h: int) -> Image.Image:
         img = Image.new("RGBA", (w, h))
         d = ImageDraw.Draw(img)
@@ -1012,52 +1012,55 @@ def lluvia() -> None:
     icono.alpha_composite(sarape(28, 20), (2, 6))
     guardar(icono.resize((96, 96), Image.Resampling.NEAREST), ASSETS / "ui/granja/cobija.png")
 
-    negro, oscuro, medio, claro = (40, 24, 16, 255), (84, 54, 34, 255), (133, 92, 58, 255), (176, 130, 86, 255)
-
-    def tabla(d: ImageDraw.ImageDraw, x0: int, y0: int, x1: int, y1: int, vertical=False) -> None:
-        d.rectangle((x0, y0, x1, y1), fill=negro)
-        d.rectangle((x0 + 1, y0 + 1, x1 - 1, y1 - 1), fill=medio)
-        if vertical:
-            d.line((x0 + 1, y0 + 1, x0 + 1, y1 - 1), fill=claro)
-            d.line((x1 - 1, y0 + 1, x1 - 1, y1 - 1), fill=oscuro)
-        else:
-            d.line((x0 + 1, y0 + 1, x1 - 1, y0 + 1), fill=claro)
-            d.line((x0 + 1, y1 - 1, x1 - 1, y1 - 1), fill=oscuro)
-            d.line((x0 + 6, y0 + 3, x0 + 14, y0 + 3), fill=oscuro)
-            d.line((x1 - 16, y0 + 2, x1 - 8, y0 + 2), fill=oscuro)
-
-    piezas = {}
-    # Un pixel del dibujo = 2 pixeles del juego; se guarda al triple.
-    frente = Image.new("RGBA", (42, 34))
-    d = ImageDraw.Draw(frente)
-    for x in (3, 34):
-        tabla(d, x, 0, x + 4, 26, True)
-    tabla(d, 0, 3, 41, 8)
-    tabla(d, 0, 9, 41, 14)
-    for x in (2, 35):
-        tabla(d, x, 22, x + 4, 33, True)
-    tabla(d, 0, 17, 41, 21)
-    tabla(d, 0, 21, 41, 25)
-    piezas["banca_frente"] = frente
-    atras = Image.new("RGBA", (42, 32))
-    d = ImageDraw.Draw(atras)
-    tabla(d, 1, 14, 40, 20)
-    tabla(d, 0, 4, 41, 9)
-    tabla(d, 0, 11, 41, 16)
-    for x in (4, 33):
-        tabla(d, x, 0, x + 4, 31, True)
-    piezas["banca_atras"] = atras
-    lado = Image.new("RGBA", (20, 44))
-    d = ImageDraw.Draw(lado)
-    for x in (2, 14):
-        tabla(d, x, 32, x + 4, 43, True)
-    tabla(d, 5, 12, 11, 37, True)
-    tabla(d, 11, 12, 18, 37, True)
-    tabla(d, 0, 2, 5, 33, True)
-    tabla(d, 0, 0, 5, 4)
-    piezas["banca_lado"] = lado
-    for nombre, img in piezas.items():
-        guardar(img.resize((img.width * 6, img.height * 6), Image.Resampling.NEAREST), ASSETS / "maps/valle/decoraciones" / f"{nombre}.png")
+def cierre() -> None:
+    """Comer sentado, impermeables, muebles para comer y extras."""
+    for carpeta in ("nina", "gara"):
+        rgba = quitar_fondo(cargar(f"{carpeta}_comer.jpg"))
+        objs = _por_filas(separar_objetos(rgba), alto_fila=rgba.shape[0] // 2)
+        if len(objs) != 12:
+            raise SystemExit(f"{carpeta}_comer.jpg: se esperaban 12 figuras y hay {len(objs)}")
+        cuadros = []
+        for o in objs:
+            c = _escalar(recortar(rgba, o), 0.25)
+            # Centrado por los pies, que no se mueven; así la cabeza no brinca al subir los brazos.
+            abajo = np.asarray(c)[int(c.height * 0.88):, :, 3] > 0
+            hoja = Image.new("RGBA", (128, 208))
+            hoja.alpha_composite(c, (max(0, 64 - round(np.nonzero(abajo)[1].mean())), 208 - c.height))
+            cuadros.append(hoja)
+        base = ASSETS / "characters" / carpeta
+        construir_atlas(cuadros, {"comer": (list(range(6)), 1.0, False), "tomar": (list(range(6, 12)), 1.0, False)}, (128, 208),
+                        base / f"{carpeta}_comer_atlas.png", base / f"{carpeta}_comer_frames.tres",
+                        f"res://assets/characters/{carpeta}/{carpeta}_comer_atlas.png")
+        rgba = quitar_fondo(cargar(f"{carpeta}_impermeable.jpg"))
+        objs = _por_filas(separar_objetos(rgba), alto_fila=rgba.shape[0] // 3)
+        if len(objs) != 24:
+            raise SystemExit(f"{carpeta}_impermeable.jpg: se esperaban 24 figuras y hay {len(objs)}")
+        cuadros = [_escalar(recortar(rgba, o), 172 / 474) for o in objs]
+        # La hoja del niño trae las direcciones mezcladas.
+        dirs = {"abajo": list(range(8)), "izquierda": list(range(8, 16)), "arriba": list(range(16, 24))} if carpeta == "nina" else \
+            {"abajo": [0, 3, 1, 4], "izquierda": [11, 8, 9, 2], "arriba": [16, 17, 20, 19]}
+        anims = {}
+        for d, lista in dirs.items():
+            anims[f"idle_{d}"] = ([lista[0]], 1.0, True)
+            anims[f"caminar_{d}"] = (lista, 10.0 if carpeta == "nina" else 8.0, True)
+        construir_atlas(cuadros, anims, (128, 208), base / "aerea" / f"{carpeta}_impermeable_atlas.png",
+                        base / "aerea" / f"{carpeta}_impermeable_frames.tres",
+                        f"res://assets/characters/{carpeta}/aerea/{carpeta}_impermeable_atlas.png", anclar_torso=True)
+    rgba = quitar_fondo(cargar("muebles_comer.jpg"))
+    for o, (nombre, ancho) in zip(_por_filas(separar_objetos(rgba), alto_fila=rgba.shape[0] // 2),
+                                  [("banca_frente", 288), ("banca_atras", 288), ("banca_lado", 119), ("mesa", 330), (None, 0), ("banquito", 126)]):
+        if nombre:
+            p = recortar(rgba, o)
+            guardar(_escalar(p, ancho / p.width), ASSETS / "maps/valle/decoraciones" / f"{nombre}.png")
+    # El vapor del jarro lleno lo anima el juego: se usa el vacío.
+    rgba = quitar_fondo(cargar("extras_cierre.jpg"))
+    objs = sorted(separar_objetos(rgba), key=lambda o: o["caja"][0])
+    for o, (nombre, ancho) in zip(objs, [(None, 0), ("ui/granja/jarro", 96), ("ui/granja/plato", 120), ("maps/valle/objetos/cobertizo", 420)]):
+        if nombre:
+            p = recortar(rgba, o)
+            guardar(_escalar(p, ancho / p.width), ASSETS / f"{nombre}.png")
+            if "cobertizo" in nombre:
+                guardar(_escalar(p, 96 / p.width), ASSETS / "ui/granja/cobertizo.png")
 
 
 def iconos_milpa() -> None:
@@ -1102,7 +1105,7 @@ def frutales():
         objetos("granja_platillos2.png", ["guacamole", "agua_limon", "ate_guayaba"], "ui/granja")
 
 
-GRUPOS = {"frutales": frutales, "caminos": caminos, "postes": postes, "lluvia": lluvia, "animos": animos, "iconos_milpa": iconos_milpa, "animales_granja": animales_granja, "decoraciones": decoraciones, "granja": granja, "animales_valle": animales_valle, "casa": casa, "guardianes": guardianes, "valle": valle, "zona1": zona1, "personajes": personajes, "ui": ui, "tactil": tactil, "nina_aerea": nina_aerea, "nina_plataformas": nina_plataformas, "retratos": retratos, "filtro": puzzle_filtro, "zona2": zona2, "bitacora": bitacora, "zona3": zona3}
+GRUPOS = {"frutales": frutales, "caminos": caminos, "postes": postes, "cierre": cierre, "lluvia": lluvia, "animos": animos, "iconos_milpa": iconos_milpa, "animales_granja": animales_granja, "decoraciones": decoraciones, "granja": granja, "animales_valle": animales_valle, "casa": casa, "guardianes": guardianes, "valle": valle, "zona1": zona1, "personajes": personajes, "ui": ui, "tactil": tactil, "nina_aerea": nina_aerea, "nina_plataformas": nina_plataformas, "retratos": retratos, "filtro": puzzle_filtro, "zona2": zona2, "bitacora": bitacora, "zona3": zona3}
 
 if __name__ == "__main__":
     for nombre in sys.argv[1:] or GRUPOS:

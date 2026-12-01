@@ -38,7 +38,7 @@ func _physics_process(delta: float) -> void:
 	var cercano := interactuable_mas_cercano()
 	for objeto in _interactuables:
 		if is_instance_valid(objeto) and objeto.has_method("mostrar_aviso"):
-			objeto.mostrar_aviso(objeto == cercano)
+			objeto.mostrar_aviso(objeto == cercano and visible)
 	if entrada_interactuar:
 		var objetivo := cercano
 		if objetivo:

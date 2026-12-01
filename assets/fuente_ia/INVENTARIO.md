@@ -57,6 +57,9 @@ Revisado el 16 de octubre de 2026. ✅ listo para integrar · ⚠️ usable con 
 | `mari_retrato.png` | Retrato de Mari | ✅ |
 | `nina_lateral.png` | La niña de lado: correr, quieta, saltar, caer, recoger | ✅ |
 | `nina_nadar.png` / `nina_trepar.png` | La niña nadando / trepando (6 cuadros) | ✅ |
+| `nina_comer.jpg` / `gara_comer.jpg` | Sentados comiendo y tomando (12 cuadros) | ✅ |
+| `nina_impermeable.jpg` / `gara_impermeable.jpg` | Con impermeable en el valle (24 cuadros) | ✅ |
+| `muebles_comer.jpg` / `extras_cierre.jpg` | Banca, mesa, banquito, jarro, plato y cobertizo | ✅ |
 | `gara_retrato.png` | Retrato del niño | ✅ |
 | `zona2_plataformas.png` | Suelo, islas, troncos, pilar, rampa y orillas de bosque | ✅ |
 | `gara_trepar.jpg` | El niño trepando de espaldas, 4 cuadros | ✅ |

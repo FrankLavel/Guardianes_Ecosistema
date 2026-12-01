@@ -12,6 +12,8 @@ const PASEO := Vector2(270, 130)
 ## su rampa (por donde entran las aves), contando desde el gallinero.
 const LUGAR_GALLINERO := Vector2(-70, 40)
 const ANCHO_GALLINERO := 170.0
+const COBERTIZO := preload("res://assets/maps/valle/objetos/cobertizo.png")
+var con_cobertizo := false
 const RAMPA := Vector2(78, -4)
 
 var especie := "gallina"
@@ -77,6 +79,15 @@ func _poner_cerca() -> void:
 		cerca.position = tramo[0] * tamano
 		add_child(cerca)
 		_cuerpo.add_child(choque_de_cerca(cerca))
+	if con_cobertizo:
+		var techo := Sprite2D.new()
+		techo.name = "Cobertizo"
+		techo.texture = COBERTIZO
+		techo.scale = Vector2.ONE * 150.0 * tamano / COBERTIZO.get_width()
+		# Su pie queda al fondo, para que los animales se vean adentro y no tapados.
+		techo.position = (lugar_gallinero() + Vector2(0, -45)) * tamano
+		techo.offset = Vector2(0, -COBERTIZO.get_height() / 2.0 + 45.0 * tamano / techo.scale.y)
+		add_child(techo)
 	if con_gallinero and ResourceLoader.exists(GALLINERO):
 		var gallinero := Sprite2D.new()
 		gallinero.name = "Gallinero"
@@ -118,6 +129,17 @@ func poner_giro(nuevo: int) -> void:
 		animal.global_position = animal.global_position.clamp(zona.position, zona.end) if animal.visible \
 			else global_position + puerta_local()
 		animal.reiniciar_paseo()
+
+
+func poner_cobertizo(si: bool) -> void:
+	if si != con_cobertizo:
+		con_cobertizo = si
+		_poner_cerca()
+
+
+## Dónde se resguardan de la lluvia (Vector2.ZERO = no tienen techo).
+func refugio() -> Vector2:
+	return global_position + (lugar_gallinero() + Vector2(10, -6)) * tamano if con_cobertizo else Vector2.ZERO
 
 
 func _acomodar_comedero() -> void:

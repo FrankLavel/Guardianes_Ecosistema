@@ -103,6 +103,16 @@ def efectos() -> None:
                                                (0.06, tono(nota(86), 0.4, "seno", caida=0.2))), 0.5)
 
 
+def efectos_comida() -> None:
+    """Mordida crujiente y sorbo."""
+    guardar(SFX / "morder.wav", mezclar(*[(i * 0.035, ruido(0.06, 0.018, 0.8 - i * 0.18, 3)) for i in range(4)],
+                                        (0, tono(np.linspace(260, 120, int(FS * 0.08)), 0.08, "seno", caida=0.03, vol=0.25))), 0.5)
+    n = int(FS * 0.45)
+    aire = filtrar(rng.normal(0, 1, n), 700, 2600) * np.sin(np.linspace(0, np.pi, n)) ** 2
+    aire *= 0.6 + 0.4 * np.sign(np.sin(2 * np.pi * 34 * np.arange(n) / FS))
+    guardar(SFX / "sorber.wav", mezclar((0, aire * 0.4), (0.42, tono(np.linspace(220, 130, int(FS * 0.1)), 0.1, "seno", caida=0.04, vol=0.5))), 0.4)
+
+
 # ------------------------------------------------------------------ ambiente de naturaleza
 # En lugar de música, cada lugar suena a su ecosistema: viento, agua, pájaros, grillos...
 # Son loops de DURACION segundos que empatan al repetirse.
@@ -270,5 +280,6 @@ def ambiente(solo: list[str] | None = None) -> None:
 
 if __name__ == "__main__":
     efectos()
+    efectos_comida()
     ambiente()
     print("Audio generado en", SFX.parent)

@@ -123,6 +123,8 @@ var posiciones: Dictionary = {}
 var giros: Dictionary = {}
 ## Cerca que puso el jugador ("x,y" del cuadrito -> "cerca" o "porton").
 var cercas: Dictionary = {}
+## Especies cuyo corral ya tiene cobertizo: no se mojan.
+var cobertizos: Array[String] = []
 ## Terrenos del valle que se compraron para agrandar la granja ("columna,fila"; ver Granja.expandir).
 var terrenos: Array[String] = []
 ## Cuadros de la milpa que puso el jugador ("columna,fila"; la parcela i está en el cuadro i) y si ya
@@ -186,6 +188,7 @@ func nueva_partida(nueva_ranura := 1, nuevo_genero := "nino", nuevo_nombre := ""
 	posiciones.clear()
 	giros.clear()
 	cercas.clear()
+	cobertizos.clear()
 	terrenos.clear()
 	milpa.clear()
 	milpa_lista = false
@@ -544,6 +547,7 @@ func a_diccionario() -> Dictionary:
 		"posiciones": posiciones,
 		"giros": giros,
 		"cercas": cercas,
+		"cobertizos": cobertizos,
 		"terrenos": terrenos,
 		"milpa": milpa,
 		"milpa_lista": milpa_lista,
@@ -607,6 +611,7 @@ func desde_diccionario(datos: Dictionary) -> void:
 	milpa.assign(datos.get("milpa", []))
 	milpa_lista = bool(datos.get("milpa_lista", false))
 	frutales = datos.get("frutales", []).duplicate(true) if datos.get("frutales") is Array else []
+	cobertizos.assign(datos.get("cobertizos", []) if datos.get("cobertizos") is Array else [])
 	giros = datos.get("giros", {}).duplicate() if datos.get("giros") is Dictionary else {}
 	cercas = datos.get("cercas", {}).duplicate() if datos.get("cercas") is Dictionary else {}
 	caminos = datos.get("caminos", {}).duplicate() if datos.get("caminos") is Dictionary else {}

@@ -188,11 +188,11 @@ func test_al_dejar_de_llover_se_quita_el_impermeable() -> void:
 	await _que_llueva()
 	valle.cambiar_impermeable()
 	await wait_process_frames(2)
-	assert_not_null(valle.gara.sprite.material)
+	assert_string_contains(valle.gara.sprite.sprite_frames.resource_path, "impermeable")
 	Juego.hora = Juego.lluvia_del_dia(Juego.dia).y + 0.1
 	await wait_process_frames(3)
 	assert_false(Juego.impermeable)
-	assert_null(valle.gara.sprite.material)
+	assert_false(valle.gara.sprite.sprite_frames.resource_path.contains("impermeable"))
 
 
 func test_con_lluvia_las_aves_se_meten_y_la_cabra_necesita_cobija() -> void:
@@ -257,3 +257,45 @@ func test_la_lista_de_los_menus_se_mueve_con_el_dedo() -> void:
 	Granja._input(toque)
 	Granja.cerrar()
 	await wait_process_frames(2)
+
+
+func test_se_sienta_a_comer_y_al_terminar_todo_queda_como_estaba() -> void:
+	Granja.dar("elote_asado", 2)
+	Juego.energia = 30.0
+	var zoom: Vector2 = valle.gara.camara.zoom
+	valle.sentarse_a_comer("elote_asado")
+	await wait_process_frames(2)
+	assert_false(valle.gara.visible, "Se ve sentado, no de pie")
+	assert_true(Juego.entrada_bloqueada)
+	valle.sentarse_a_comer("elote_asado")
+	await wait_until(func(): return not Juego.entrada_bloqueada, 12.0)
+	assert_true(valle.gara.visible)
+	assert_eq(Granja.cantidad("elote_asado"), 1, "Se comió solo uno")
+	assert_almost_eq(Juego.energia, 50.0, 1.0)
+	assert_almost_eq(valle.gara.camara.zoom, zoom, Vector2.ONE * 0.01)
+	assert_eq(valle.find_children("*", "Comiendo", true, false).size(), 0)
+
+
+func test_busca_una_banca_de_frente() -> void:
+	valle.gara.global_position = Vector2(1900, 1300)
+	assert_null(valle._banca_cercana())
+	var banca := Decoracion.new()
+	banca.id = "banca"
+	banca.position = Vector2(1960, 1320)
+	valle.get_node("Objetos").add_child(banca)
+	assert_eq(valle._banca_cercana(), banca)
+	banca.poner_giro(3)
+	assert_null(valle._banca_cercana(), "De espaldas no se vería comer")
+
+
+func test_con_cobertizo_la_cabra_no_se_moja() -> void:
+	Juego.comprados.append("cabra")
+	Juego.hojas = 10
+	assert_true(Granja.se_moja("cabra"))
+	assert_true(Granja.comprar_cobertizo("cabra"))
+	assert_eq(Juego.hojas, 4)
+	assert_false(Granja.comprar_cobertizo("cabra"), "Solo uno")
+	await _que_llueva()
+	assert_false(Granja.necesita_cobija("cabra"))
+	assert_ne(valle.corrales["cabra"].animales[0].refugio, Vector2.ZERO, "Se va debajo del techo")
+	Juego.comprados.erase("cabra")

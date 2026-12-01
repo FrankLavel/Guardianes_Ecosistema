@@ -66,6 +66,7 @@ const MEDALLAS := ["Aún no la tienes", "Bronce", "Plata", "Oro"]
 ## Caminos: cuadritos de 50 px (los mismos de la cuadrícula del modo decorar). El de tierra es gratis y el
 ## de piedra cuesta una hoja por cuadrito.
 const CELDA_CAMINO := 50.0
+const COSTO_COBERTIZO := 6
 const CAMINOS := {
 	"arena": {"nombre": "Camino de tierra", "costo": 0, "dato": "Gratis. Así eran los caminos del campo."},
 	"piedra": {"nombre": "Camino de piedra", "costo": 1, "dato": "Una hoja por cuadrito. El empedrado no se hace lodo cuando llueve."},
@@ -468,7 +469,7 @@ func nuevo_dia() -> void:
 
 ## Las aves se meten solas a su gallinero; los demás se mojan si nadie los tapa.
 func se_moja(animal: String) -> bool:
-	return especie_de(animal) not in ["gallina", "guajolote"]
+	return especie_de(animal) not in ["gallina", "guajolote"] and especie_de(animal) not in Juego.cobertizos
 
 
 func _tapado(animal: String, dia: int) -> bool:
@@ -1406,7 +1407,27 @@ func abrir_mochila() -> void:
 		var energia := int(datos["objetos"].get(id, {}).get("energia", 0))
 		var nota := "+%d de energía" % energia if energia > 0 else ""
 		rejilla.add_child(_tarjeta(id, "%s  ×%d" % [nombre(id), cantidad(id)], {}, nota, "COMER" if energia > 0 else "",
-			energia > 0, 1, func(): comer(id); abrir_mochila(), _para_que_sirve(id)))
+			energia > 0, 1, func(): _comer_desde_mochila(id), _para_que_sirve(id)))
+
+
+## En el valle y en la casa se sienta a comerlo (ver Comiendo); donde no se puede, nada más se lo come.
+func _comer_desde_mochila(id: String) -> void:
+	var escena := get_tree().current_scene
+	if escena and escena.has_method("sentarse_a_comer"):
+		await cerrar()
+		escena.sentarse_a_comer(id)
+	else:
+		comer(id)
+		abrir_mochila()
+
+
+func comprar_cobertizo(especie: String) -> bool:
+	if especie in Juego.cobertizos or not Juego.gastar_hojas(COSTO_COBERTIZO):
+		return false
+	Juego.cobertizos.append(especie)
+	Sonido.efecto("correcto")
+	corral_cambio.emit()
+	return true
 
 
 func _para_que_sirve(id: String) -> String:
@@ -1852,6 +1873,14 @@ func abrir_tianguis() -> void:
 			"Tienes %d de %d · cuesta %d hojas" % [animales_de(especie), ANIMALES_POR_ESPECIE, costo]
 		animales.add_child(_tarjeta(especie, dato["nombre"], {}, nota, "COMPRAR", not lleno and Juego.hojas >= costo,
 			int(dato["nivel"]), func(): comprar_animal(especie); abrir_tianguis(), dato["dato"] + " " + da))
+	var sin_techo: Array = datos["corral"].keys().filter(func(e): return animales_de(e) > 0 and se_moja(e))
+	if not sin_techo.is_empty():
+		_contenido.add_child(_texto("Para los días de lluvia", 28, Color(0.99, 0.86, 0.45)))
+		var techos := _rejilla()
+		for especie in sin_techo:
+			techos.add_child(_tarjeta("cobertizo", "Cobertizo: " + datos["corral"][especie]["nombre"].to_lower(), {},
+				"Cuesta %d hojas" % COSTO_COBERTIZO, "COMPRAR", Juego.hojas >= COSTO_COBERTIZO, 1,
+				func(): comprar_cobertizo(especie); abrir_tianguis(), "Un techo en su corral: ya no se mojan ni necesitan cobija."))
 	_contenido.add_child(_texto("Semillas", 28, Color(0.99, 0.86, 0.45)))
 	var semillas := _rejilla()
 	for id in datos["semillas_tianguis"]:

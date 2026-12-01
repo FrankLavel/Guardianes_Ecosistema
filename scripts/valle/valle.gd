@@ -267,7 +267,7 @@ func _crear_granja() -> void:
 	var necesidades := Necesidades.new()
 	necesidades.name = "Necesidades"
 	necesidades.valle = self
-	necesidades.lugares = {"descanso": PUERTA_CASA, "bano": BANO}
+	necesidades.lugares = {"descanso": PUERTA_CASA, "bano": BANO, "lluvia": PUERTA_CASA, "resfriado": PUERTA_CASA}
 	add_child(necesidades)
 	# Terrenos: la cuadrícula del modo decorar y los que se pueden comprar.
 	var terrenos := Terrenos.new()
@@ -375,6 +375,7 @@ func _poner_corral() -> void:
 			else:
 				_quitar_adornos(corral.huella().grow(30))
 			_al_mover_en_granja(corral)
+		corral.poner_cobertizo(especie in Juego.cobertizos)
 		var antes := corral.huella()
 		corral.ajustar(ids.size())
 		for i in ids.size():
@@ -383,6 +384,7 @@ func _poner_corral() -> void:
 			_quitar_adornos(corral.huella().grow(30))
 			_al_mover_en_granja(corral)
 			_avisar_si_no_cabe(corral)
+	_resguardar_animales()
 	_actualizar_corral()
 	_dormir_aves(Juego.es_de_noche, true)
 
@@ -702,13 +704,22 @@ func _actualizar_corral() -> void:
 var _pescando := false
 var _llueve := false
 var _boton_impermeable: Button
-const IMPERMEABLE := preload("res://shaders/impermeable.gdshader")
+var _puesto := false
+const IMPERMEABLE := {"nina": "res://assets/characters/nina/aerea/nina_impermeable_frames.tres",
+	"nino": "res://assets/characters/gara/aerea/gara_impermeable_frames.tres"}
+## Hasta qué distancia camina a una banca para sentarse a comer.
+const CERCA_BANCA := 320.0
 var _nublado := 0.0
 
 
 ## Con lluvia los venados y las garzas se van debajo del árbol más cercano.
 func _resguardar_animales() -> void:
 	_dormir_aves(Juego.es_de_noche)
+	for corral: Corral in corrales.values():
+		for i in corral.animales.size():
+			var lugar := corral.refugio()
+			# Uno junto al otro, sin encimarse.
+			corral.animales[i].refugio = lugar + Vector2(i * 26 - 13, i * 8) if lugar != Vector2.ZERO else Vector2.ZERO
 	for animal in animales:
 		animal.refugio = Vector2.ZERO
 		if animal.especie not in ["venado", "garza"]:
@@ -731,16 +742,35 @@ func cambiar_impermeable() -> void:
 ## Con impermeable se ve amarillo; mojado se ve azulado.
 func _vestir(puesto: bool) -> void:
 	_boton_impermeable.text = "QUITAR IMPERMEABLE" if Juego.impermeable else "IMPERMEABLE"
-	if puesto != (gara.sprite.material != null):
-		gara.sprite.material = null
-		if puesto:
-			var tela := ShaderMaterial.new()
-			tela.shader = IMPERMEABLE
-			tela.set_shader_parameter("centro", gara.sprite.offset.y)
-			tela.set_shader_parameter("hombro", 0.5 if Juego.genero == "nina" else 0.45)
-			tela.set_shader_parameter("frente", 0.37 if Juego.genero == "nina" else 0.29)
-			gara.sprite.material = tela
+	if puesto != _puesto:
+		_puesto = puesto
+		var ropa: String = IMPERMEABLE[Juego.genero] if puesto else Juego.datos_personaje()["aereo"]
+		var animacion := gara.sprite.animation
+		gara.sprite.sprite_frames = load(ropa)
+		gara.sprite.play(animacion)
 	gara.sprite.modulate = Color.WHITE.lerp(Color(0.65, 0.78, 1.0), Juego.mojado / 100.0)
+
+
+## Se sienta a comer en la banca más cercana que esté de frente o en diagonal; si no hay, saca su mesita.
+func sentarse_a_comer(id: String) -> void:
+	if Juego.entrada_bloqueada or Dialogo.activo or Granja.cantidad(id) == 0:
+		return
+	Juego.entrada_bloqueada = true
+	var banca := _banca_cercana()
+	var lugar := banca.global_position + Vector2(0, 5) if banca else gara.global_position
+	await Comiendo.mostrar(gara, $Objetos, id, lugar, banca == null)
+	Granja.comer(id)
+	Juego.entrada_bloqueada = false
+
+
+func _banca_cercana() -> Decoracion:
+	var mejor: Decoracion
+	for nodo in get_tree().get_nodes_in_group(&"movible"):
+		if nodo is Decoracion and nodo.id == "banca" and nodo.giro in [0, 1, 5] \
+				and nodo.global_position.distance_to(gara.global_position) < CERCA_BANCA and (mejor == null
+				or nodo.global_position.distance_to(gara.global_position) < mejor.global_position.distance_to(gara.global_position)):
+			mejor = nodo
+	return mejor
 
 
 ## Se mete al río, nada un poco y sale. Sin jabón: lo que se echa al río le llega a los peces.

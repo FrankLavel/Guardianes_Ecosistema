@@ -23,6 +23,8 @@ const ESCALA_GUARDIAN := 1.7
 const MARGEN_ARRIBA := 150.0
 ## Fogón para cocinar (pie del fogón, junto a la pared).
 const FOGON := Vector2(1200, 650)
+## Mesa para comer (el pie de la mesa; el guardián se sienta detrás).
+const MESA := Vector2(700, 900)
 ## Salida: luz de la puerta a media orilla de abajo.
 const PUERTA := Vector2(893, 1034)
 
@@ -103,6 +105,19 @@ func _ready() -> void:
 	for parte in ["Sprite", "Sombra", "CollisionShape2D"]:
 		(gara.get_node(parte) as Node2D).scale *= ESCALA_GUARDIAN
 	_crear_paredes()
+	var mesa := Sprite2D.new()
+	mesa.texture = preload("res://assets/maps/valle/decoraciones/mesa.png")
+	mesa.scale = Vector2.ONE * Comiendo.ANCHO_MESA * ESCALA_GUARDIAN / mesa.texture.get_width()
+	mesa.offset = Vector2(0, -mesa.texture.get_height() / 2.0)
+	mesa.position = MESA
+	$Objetos.add_child(mesa)
+	var banquito := Sprite2D.new()
+	banquito.texture = preload("res://assets/maps/valle/decoraciones/banquito.png")
+	banquito.scale = Vector2.ONE * 42.0 * ESCALA_GUARDIAN / banquito.texture.get_width()
+	banquito.offset = Vector2(0, -banquito.texture.get_height() / 2.0)
+	banquito.position = MESA - Vector2(0, 41)
+	banquito.name = "Banquito"
+	$Objetos.add_child(banquito)
 	_crear_zona("Cama", Vector2(500, 830), "E  Descansar y guardar", func(_j): descansar())
 	_crear_zona("Repisa", Vector2(880, 660), "E  Ver trofeos", func(_j): abrir_panel("trofeos"))
 	_crear_zona("Tablero", Vector2(1480, 660), "E  Tablero de pedidos", func(_j): abrir_panel("tablero"))
@@ -199,6 +214,23 @@ func descansar() -> void:
 	await Dialogo.mostrar_lineas("_cama", [{"quien": "jugador", "texto": "¡Qué día tan largo! A dormir..."}])
 	await dormir()
 	hud.mostrar_objetivo("Día %d. ¡Buenos días! Los animales ya despertaron." % Juego.dia, 5.0)
+
+
+## Se sienta a la mesa de la casa.
+func sentarse_a_comer(id: String) -> void:
+	if Juego.entrada_bloqueada or Dialogo.activo or Granja.cantidad(id) == 0:
+		return
+	Juego.entrada_bloqueada = true
+	var mesa: Sprite2D = $Objetos.get_children().filter(func(n): return n is Sprite2D and n.position == MESA)[0]
+	# El guardián sentado va detrás de la mesa; el plato y el jarro, encima de ella.
+	var banquito: Sprite2D = $Objetos.get_node("Banquito")
+	mesa.visible = false
+	banquito.visible = false
+	await Comiendo.mostrar(gara, $Objetos, id, MESA - Vector2(0, 26) * ESCALA_GUARDIAN, true, false, ESCALA_GUARDIAN)
+	mesa.visible = true
+	banquito.visible = true
+	Granja.comer(id)
+	Juego.entrada_bloqueada = false
 
 
 ## De día: descansa un poco sin que se acabe el día.
