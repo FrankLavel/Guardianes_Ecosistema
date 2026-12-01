@@ -15,7 +15,7 @@ extends ZonaInteraccion
 
 
 func _ready() -> void:
-	texto_aviso = "E  " + nombre_zona
+	texto_aviso = "E  Entrar al " + nombre_zona
 	if textura:
 		_sprite.texture = textura
 		_sprite.offset.y = -textura.get_height() / 2.0

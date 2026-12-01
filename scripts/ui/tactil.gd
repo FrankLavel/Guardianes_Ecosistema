@@ -19,6 +19,22 @@ const COLOR_BORDE := Color(1, 0.95, 0.8, 0.55)
 ## Ícono de cada botón (pixel art del juego). Si falta alguno, el botón muestra su texto.
 const CARPETA_ICONOS := "res://assets/ui/tactil/%s.png"
 
+## Lo que se enseña la primera vez, paso a paso (se guarda en la partida como "guia_...").
+const GUIAS := {
+	"nadar": "Toca NADAR una y otra vez para subir en el agua. Con el círculo avanzas.",
+	"trepar": "Empuja el círculo hacia arriba para trepar la planta.",
+	"garra": "¡Hay algo cerca! Toca el botón de la GARRA para recogerlo o usarlo.",
+	"tocar": "Toca a quien tienes cerca, o usa el botón de la GARRA.",
+	"mover": "Pon tu dedo en el círculo de la izquierda y arrástralo para caminar.",
+	"saltar": "Toca SALTAR para brincar. Déjalo presionado para brincar más alto.",
+	"mochila": "Toca la MOCHILA para ver lo que has juntado.",
+	"bitacora": "Toca la BITÁCORA para ver las especies que descubriste.",
+}
+
+var _guia: Label
+## Etiquetas y botones de los que se cuidan los textos -> el último texto ya revisado.
+var _textos: Dictionary = {}
+var _cuadros_nado: SpriteFrames
 var _joystick: Control
 var _palanca := Vector2.ZERO
 var _dedo := -1
@@ -33,10 +49,10 @@ func _ready() -> void:
 	activo = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile") or OS.get_environment("TACTIL") == "1"
 	if not activo:
 		return
-	# Los textos que mencionan teclas hablan de los botones en pantalla.
-	var textos := TextosTactiles.new()
-	textos.locale = TranslationServer.get_locale()
-	TranslationServer.add_translation(textos)
+	# Los textos que mencionan teclas hablan de lo que hay en pantalla.
+	get_tree().node_added.connect(vigilar)
+	for nodo in get_tree().root.find_children("*", "Control", true, false):
+		vigilar(nodo)
 	_joystick = Control.new()
 	_joystick.name = "Joystick"
 	# Ocupa toda la pantalla solo para dibujar; los toques los lee _input.
@@ -46,11 +62,26 @@ func _ready() -> void:
 	for datos in [
 		["interactuar", "E", 78.0],
 		["saltar", "SALTAR", 78.0],
+		["nadar", "NADAR", 78.0],
 		["mochila", "MOCHILA", 60.0],
 		["bitacora", "BITÁCORA", 60.0],
 		["pausa", "PAUSA", 60.0],
 	]:
 		_botones[datos[0]] = _boton(datos[0], datos[1], datos[2])
+	_guia = Label.new()
+	_guia.add_theme_font_size_override("font_size", 34)
+	_guia.add_theme_color_override("font_color", Color(1, 0.95, 0.7))
+	var fondo := StyleBoxFlat.new()
+	fondo.bg_color = Color(0.06, 0.18, 0.1, 0.92)
+	fondo.border_color = Color(1, 0.84, 0.4)
+	fondo.set_border_width_all(4)
+	fondo.set_corner_radius_all(18)
+	fondo.set_content_margin_all(16)
+	_guia.add_theme_stylebox_override("normal", fondo)
+	_guia.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_guia.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_guia.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_guia)
 	get_viewport().size_changed.connect(_acomodar)
 	_acomodar()
 
@@ -59,15 +90,17 @@ func _ready() -> void:
 func _boton(accion: String, texto: String, radio: float) -> TouchScreenButton:
 	var boton := TouchScreenButton.new()
 	boton.name = "Boton_" + accion
-	boton.action = accion
+	# Nadar es la misma acción que saltar, pero con su propio botón para que se entienda.
+	boton.action = "saltar" if accion == "nadar" else accion
 	boton.texture_normal = _circulo(radio, Color(0.1, 0.27, 0.12, 0.72), Color(0.96, 0.9, 0.72, 0.9))
 	boton.texture_pressed = _circulo(radio, Color(0.25, 0.55, 0.22, 0.88), Color(1, 1, 0.85, 1))
 	boton.passby_press = true
 	var ruta := CARPETA_ICONOS % accion
-	if ResourceLoader.exists(ruta):
+	if accion == "nadar" or ResourceLoader.exists(ruta):
 		var icono := TextureRect.new()
 		icono.name = "Icono"
-		icono.texture = load(ruta)
+		if accion != "nadar":
+			icono.texture = load(ruta)
 		icono.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icono.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icono.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -80,6 +113,17 @@ func _boton(accion: String, texto: String, radio: float) -> TouchScreenButton:
 		# Al presionar, el ícono se hunde un poco.
 		boton.pressed.connect(func(): icono.scale = Vector2(0.88, 0.88))
 		boton.released.connect(func(): icono.scale = Vector2.ONE)
+		# Su nombre debajo: quien juega por primera vez no conoce los dibujos.
+		var nombre := Label.new()
+		nombre.text = "GARRA" if accion == "interactuar" else texto
+		nombre.add_theme_font_size_override("font_size", 24)
+		nombre.add_theme_constant_override("outline_size", 8)
+		nombre.add_theme_color_override("font_outline_color", Color(0.05, 0.12, 0.06))
+		nombre.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		nombre.size = Vector2(200, 30)
+		nombre.position = Vector2(radio - 100, radio * 2 - 8)
+		nombre.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		boton.add_child(nombre)
 		add_child(boton)
 		return boton
 	var etiqueta := Label.new()
@@ -132,6 +176,9 @@ func _acomodar() -> void:
 		_centro = _reposo
 	_poner("interactuar", Vector2(tam.x - 270, tam.y - 290))
 	_poner("saltar", Vector2(tam.x - 480, tam.y - 170))
+	_poner("nadar", Vector2(tam.x - 480, tam.y - 170))
+	_guia.size = Vector2(720, 0)
+	_guia.position = Vector2(tam.x / 2.0 - 390, tam.y - 190)
 	_poner("pausa", Vector2(tam.x - 170, 230))
 	_poner("bitacora", Vector2(tam.x - 170, 370))
 	_poner("mochila", Vector2(tam.x - 170, 510))
@@ -159,11 +206,24 @@ func _process(_delta: float) -> void:
 	var decorador = escena.get("decorador") if escena else null
 	var decorando: bool = decorador != null and decorador.activo
 	_joystick.visible = jugando and not decorando
-	_botones["interactuar"].visible = jugando
-	_botones["saltar"].visible = jugando and not en_valle
-	_botones["mochila"].visible = en_valle and Granja.granja_abierta()
-	_botones["bitacora"].visible = jugando
-	_botones["pausa"].visible = jugando
+	var jugador := _jugador()
+	var nadando: bool = jugador is Guardian and jugador.esta_nadando()
+	# Al decorar no hay botones de juego: sus toques moverían lo que va en la mano.
+	var botones := jugando and not decorando and jugador != null
+	_botones["interactuar"].visible = botones
+	_botones["saltar"].visible = botones and not en_valle and not nadando
+	_botones["nadar"].visible = botones and nadando
+	_botones["mochila"].visible = botones and en_valle and Granja.granja_abierta()
+	_botones["bitacora"].visible = botones
+	_botones["pausa"].visible = botones
+	if nadando:
+		_icono_de_nadar(jugador)
+	# La garra late cuando hay algo cerca con qué usarla.
+	var cerca: bool = jugador != null and jugador.interactuable_mas_cercano() != null
+	var latido := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 160.0)
+	_botones["interactuar"].modulate = Color.WHITE.lerp(Color(1.6, 1.5, 0.9), latido) if cerca else Color.WHITE
+	_mostrar_guia(botones, jugador, cerca)
+	revisar_textos()
 	if not jugando and _dedo >= 0:
 		_soltar_joystick()
 	# Los letreros de teclas no sirven en el celular.
@@ -177,7 +237,9 @@ func _input(evento: InputEvent) -> void:
 	if not activo or not _joystick.visible:
 		return
 	if evento is InputEventScreenTouch:
-		if evento.pressed and _dedo < 0 and _zona_joystick(evento.position):
+		if evento.pressed and _tocar_objeto(evento.position):
+			get_viewport().set_input_as_handled()
+		elif evento.pressed and _dedo < 0 and _zona_joystick(evento.position):
 			_dedo = evento.index
 			var tam := get_viewport().get_visible_rect().size
 			_centro = evento.position.clamp(Vector2(RADIO + 40, RADIO + 40), tam - Vector2(RADIO + 40, RADIO + 40))
@@ -225,3 +287,105 @@ func _dibujar_joystick() -> void:
 	_joystick.draw_arc(c, RADIO, 0, TAU, 64, Color(COLOR_BORDE, COLOR_BORDE.a * a), 4.0)
 	_joystick.draw_circle(c + _palanca * RADIO, RADIO * 0.45, Color(0.75, 1, 0.6, 0.75 * a))
 	_joystick.draw_arc(c + _palanca * RADIO, RADIO * 0.45, 0, TAU, 48, Color(1, 1, 0.85, 0.9 * a), 3.0)
+
+
+## Quien controla el jugador en la escena actual (null en los menús).
+func _jugador() -> Node2D:
+	var escena := get_tree().current_scene
+	if escena == null:
+		return null
+	var jugador = escena.get("gara") if escena.is_in_group(&"con_reloj") else escena.get("guardian")
+	return jugador if is_instance_valid(jugador) else null
+
+
+# ---------------------------------------------------------------- Textos sin teclas
+
+func vigilar(nodo: Node) -> void:
+	if (nodo is Label or nodo is Button) and not _textos.has(nodo):
+		_textos[nodo] = ""
+		nodo.tree_exiting.connect(func(): _textos.erase(nodo), CONNECT_ONE_SHOT)
+
+
+func revisar_textos() -> void:
+	var escena := get_tree().current_scene
+	var en_nivel := escena != null and escena.get("guardian") is Guardian
+	for nodo in _textos:
+		if nodo.text == _textos[nodo]:
+			continue
+		var nuevo := TextosTactiles.cambiar(nodo.text, en_nivel)
+		if nuevo != nodo.text:
+			nodo.text = nuevo
+			# Los avisos sobre las cosas crecen hacia los dos lados para seguir centrados.
+			if nodo is Label and nodo.get_parent() is Node2D:
+				var centro: float = nodo.position.x + nodo.size.x * nodo.scale.x / 2.0
+				nodo.z_index = 20
+				nodo.add_theme_constant_override("outline_size", 8)
+				nodo.add_theme_color_override("font_outline_color", Color(0.05, 0.1, 0.05))
+				nodo.reset_size()
+				nodo.position.x = centro - nodo.size.x * nodo.scale.x / 2.0
+		_textos[nodo] = nodo.text
+
+
+# ---------------------------------------------------------------- Tocar las cosas
+
+## Tocar al personaje o la cosa que está cerca es lo mismo que usar la garra.
+func _tocar_objeto(punto: Vector2) -> bool:
+	var jugador := _jugador()
+	var objeto: Node2D = jugador.interactuable_mas_cercano() if jugador else null
+	if objeto == null:
+		return false
+	# Se toca el dibujo (arriba de su base) o su letrero, pero no los botones.
+	var lugar: Vector2 = objeto.get_global_transform_with_canvas().origin
+	if not Rect2(lugar - Vector2(130, 230), Vector2(260, 300)).has_point(punto):
+		return false
+	for boton: TouchScreenButton in _botones.values():
+		var radio := boton.texture_normal.get_width() / 2.0
+		if boton.visible and punto.distance_to(boton.position + Vector2(radio, radio)) <= radio:
+			return false
+	var accion := InputEventAction.new()
+	accion.action = &"interactuar"
+	accion.pressed = true
+	Input.parse_input_event(accion)
+	get_tree().create_timer(0.1).timeout.connect(func():
+		var soltar := InputEventAction.new()
+		soltar.action = &"interactuar"
+		Input.parse_input_event(soltar))
+	return true
+
+
+# ---------------------------------------------------------------- Guía paso a paso
+
+func _mostrar_guia(jugando: bool, jugador: Node2D, cerca: bool) -> void:
+	_guia.visible = false
+	if not jugando:
+		return
+	var en_nivel := jugador is Guardian
+	# [cuál, si toca enseñarla ahora, si ya lo hizo]
+	for paso in [
+		["nadar", en_nivel and jugador.esta_nadando(), Input.is_action_just_pressed("saltar")],
+		["trepar", en_nivel and not jugador._escalables.is_empty(), en_nivel and jugador.esta_trepando()],
+		["garra" if en_nivel else "tocar", cerca, Input.is_action_just_pressed("interactuar")],
+		["mover", true, _palanca.length() > 0.6],
+		["saltar", en_nivel, Input.is_action_just_pressed("saltar")],
+		["mochila", _botones["mochila"].visible, Input.is_action_just_pressed("mochila")],
+		["bitacora", Bitacora.descubiertas() > 0, Input.is_action_just_pressed("bitacora")],
+	]:
+		var marca: String = "guia_" + paso[0]
+		if not paso[1] or Juego.tiene_marca(marca):
+			continue
+		if paso[2]:
+			Juego.marcar(marca)
+			continue
+		_guia.text = GUIAS[paso[0]]
+		_guia.visible = true
+		return
+
+
+## El ícono de nadar es el propio personaje nadando.
+func _icono_de_nadar(jugador: Guardian) -> void:
+	var cuadros := jugador.sprite.sprite_frames
+	if cuadros == _cuadros_nado or not cuadros.has_animation(&"nadar"):
+		return
+	_cuadros_nado = cuadros
+	var imagen := cuadros.get_frame_texture(&"nadar", 0).get_image()
+	_botones["nadar"].get_node("Icono").texture = ImageTexture.create_from_image(imagen.get_region(imagen.get_used_rect()))

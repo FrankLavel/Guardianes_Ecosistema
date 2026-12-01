@@ -10,6 +10,11 @@ var clave: String:
 
 ## Lo que ocupa en el piso: su tronco (la forma con la que choca).
 func huella() -> Rect2:
+	# La cerca suelta no trae forma en la escena: su choque es una línea (ver Corral.choque_de_cerca).
+	for hijo in get_children():
+		if hijo is CollisionShape2D and hijo.shape is SegmentShape2D:
+			return Rect2(global_position + hijo.position + hijo.shape.a, Vector2.ZERO).expand(
+				global_position + hijo.position + hijo.shape.b).grow(6)
 	var forma := get_node_or_null("CollisionShape2D") as CollisionShape2D
 	if forma and forma.shape is RectangleShape2D:
 		var tam: Vector2 = forma.shape.size

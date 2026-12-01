@@ -1,4 +1,4 @@
-[gd_resource type="SpriteFrames" load_steps=22 format=3]
+[gd_resource type="SpriteFrames" load_steps=11 format=3]
 
 [ext_resource type="Texture2D" path="res://assets/characters/nina/nina_atlas.png" id="1_atlas"]
 [ext_resource type="Texture2D" path="res://assets/characters/nina/nina_trepar.png" id="trepar_atlas"]
@@ -40,50 +40,6 @@ region = Rect2(1400, 0, 200, 176)
 atlas = ExtResource("1_atlas")
 region = Rect2(0, 176, 200, 176)
 
-[sub_resource type="AtlasTexture" id="c9"]
-atlas = ExtResource("1_atlas")
-region = Rect2(200, 176, 200, 176)
-
-[sub_resource type="AtlasTexture" id="c10"]
-atlas = ExtResource("1_atlas")
-region = Rect2(400, 176, 200, 176)
-
-[sub_resource type="AtlasTexture" id="c11"]
-atlas = ExtResource("1_atlas")
-region = Rect2(600, 176, 200, 176)
-
-[sub_resource type="AtlasTexture" id="c12"]
-atlas = ExtResource("1_atlas")
-region = Rect2(800, 176, 200, 176)
-
-[sub_resource type="AtlasTexture" id="c13"]
-atlas = ExtResource("1_atlas")
-region = Rect2(1000, 176, 200, 176)
-
-[sub_resource type="AtlasTexture" id="c14"]
-atlas = ExtResource("1_atlas")
-region = Rect2(1200, 176, 200, 176)
-
-[sub_resource type="AtlasTexture" id="c15"]
-atlas = ExtResource("1_atlas")
-region = Rect2(1400, 176, 200, 176)
-
-[sub_resource type="AtlasTexture" id="c16"]
-atlas = ExtResource("1_atlas")
-region = Rect2(0, 352, 200, 176)
-
-[sub_resource type="AtlasTexture" id="c17"]
-atlas = ExtResource("1_atlas")
-region = Rect2(200, 352, 200, 176)
-
-[sub_resource type="AtlasTexture" id="c18"]
-atlas = ExtResource("1_atlas")
-region = Rect2(400, 352, 200, 176)
-
-[sub_resource type="AtlasTexture" id="c19"]
-atlas = ExtResource("1_atlas")
-region = Rect2(600, 352, 200, 176)
-
 [sub_resource type="AtlasTexture" id="trepar_0"]
 atlas = ExtResource("trepar_atlas")
 region = Rect2(0, 0, 200, 176)
@@ -112,6 +68,10 @@ region = Rect2(1000, 0, 200, 176)
 atlas = ExtResource("trepar_atlas")
 region = Rect2(1200, 0, 200, 176)
 
+[sub_resource type="AtlasTexture" id="trepar_7"]
+atlas = ExtResource("trepar_atlas")
+region = Rect2(1400, 0, 200, 176)
+
 [sub_resource type="AtlasTexture" id="nadar_0"]
 atlas = ExtResource("nadar_atlas")
 region = Rect2(0, 0, 200, 176)
@@ -136,20 +96,31 @@ region = Rect2(800, 0, 200, 176)
 atlas = ExtResource("nadar_atlas")
 region = Rect2(1000, 0, 200, 176)
 
+[sub_resource type="AtlasTexture" id="nadar_6"]
+atlas = ExtResource("nadar_atlas")
+region = Rect2(1200, 0, 200, 176)
+
+[sub_resource type="AtlasTexture" id="nadar_7"]
+atlas = ExtResource("nadar_atlas")
+region = Rect2(1400, 0, 200, 176)
+
 [resource]
 animations = [{
 "frames": [{
 "duration": 1.0,
 "texture": SubResource("c0")
-}, {
-"duration": 1.0,
-"texture": SubResource("c1")
 }],
 "loop": true,
 "name": &"idle",
 "speed": 2.0
 }, {
 "frames": [{
+"duration": 1.0,
+"texture": SubResource("c0")
+}, {
+"duration": 1.0,
+"texture": SubResource("c1")
+}, {
 "duration": 1.0,
 "texture": SubResource("c2")
 }, {
@@ -167,9 +138,6 @@ animations = [{
 }, {
 "duration": 1.0,
 "texture": SubResource("c7")
-}, {
-"duration": 1.0,
-"texture": SubResource("c8")
 }],
 "loop": true,
 "name": &"caminar",
@@ -177,33 +145,36 @@ animations = [{
 }, {
 "frames": [{
 "duration": 1.0,
-"texture": SubResource("c9")
+"texture": SubResource("c0")
 }, {
 "duration": 1.0,
-"texture": SubResource("c10")
+"texture": SubResource("c1")
 }, {
 "duration": 1.0,
-"texture": SubResource("c11")
+"texture": SubResource("c2")
 }, {
 "duration": 1.0,
-"texture": SubResource("c12")
+"texture": SubResource("c3")
 }, {
 "duration": 1.0,
-"texture": SubResource("c13")
+"texture": SubResource("c4")
 }, {
 "duration": 1.0,
-"texture": SubResource("c14")
+"texture": SubResource("c5")
 }, {
 "duration": 1.0,
-"texture": SubResource("c15")
+"texture": SubResource("c6")
+}, {
+"duration": 1.0,
+"texture": SubResource("c7")
 }],
 "loop": true,
 "name": &"correr",
-"speed": 12.0
+"speed": 14.0
 }, {
 "frames": [{
 "duration": 1.0,
-"texture": SubResource("c16")
+"texture": SubResource("c2")
 }],
 "loop": false,
 "name": &"saltar",
@@ -211,7 +182,7 @@ animations = [{
 }, {
 "frames": [{
 "duration": 1.0,
-"texture": SubResource("c17")
+"texture": SubResource("c5")
 }],
 "loop": false,
 "name": &"caer",
@@ -219,7 +190,7 @@ animations = [{
 }, {
 "frames": [{
 "duration": 1.0,
-"texture": SubResource("c18")
+"texture": SubResource("c8")
 }],
 "loop": false,
 "name": &"agachar",
@@ -227,7 +198,7 @@ animations = [{
 }, {
 "frames": [{
 "duration": 1.0,
-"texture": SubResource("c19")
+"texture": SubResource("c8")
 }],
 "loop": false,
 "name": &"interactuar",
@@ -254,6 +225,9 @@ animations = [{
 }, {
 "duration": 1.0,
 "texture": SubResource("trepar_6")
+}, {
+"duration": 1.0,
+"texture": SubResource("trepar_7")
 }],
 "loop": true,
 "name": &"trepar",
@@ -277,6 +251,12 @@ animations = [{
 }, {
 "duration": 1.0,
 "texture": SubResource("nadar_5")
+}, {
+"duration": 1.0,
+"texture": SubResource("nadar_6")
+}, {
+"duration": 1.0,
+"texture": SubResource("nadar_7")
 }],
 "loop": true,
 "name": &"nadar",

@@ -122,15 +122,8 @@ def nina_aerea() -> None:
     la IA no las alinea perfecto y se cortaban las trenzas). Los cuadros de pie son el primero de cada
     fila de caminar (en la fila 4 los de perfil miran a la derecha y no hay uno de espaldas).
     """
-    rgba = quitar_fondo(cargar("nina_aerea.png"))
-    objetos = separar_objetos(rgba)
-    if len(objetos) != 32:
-        raise SystemExit(f"nina_aerea.png: se esperaban 32 cuadros y se encontraron {len(objetos)}")
-    cuadros = [recortar(rgba, o) for o in _por_filas(objetos, alto_fila=rgba.shape[0] // 4)]
     # A la estatura del niño en el valle (~172 px de alto; sus celdas son de 128 × 208).
-    altos = sorted(c.height for c in cuadros[:24])
-    factor = 172 / altos[len(altos) // 2]
-    cuadros = [c.resize((round(c.width * factor), round(c.height * factor)), Image.Resampling.LANCZOS) for c in cuadros]
+    cuadros = _cuadros_nina(172)
     abajo, izquierda, arriba = list(range(0, 8)), list(range(8, 16)), list(range(16, 24))
     animaciones = {
         "idle_abajo": ([0], 1.0, True),
@@ -150,44 +143,45 @@ def nina_aerea() -> None:
 
 
 def nina_plataformas() -> None:
-    """Hoja lateral de la niña para los niveles de plataformas (mismo formato que la de Gara)."""
-    def cuadros_de(fuente: str, de_pie: int = 0) -> list[Image.Image]:
-        rgba = quitar_fondo(cargar(fuente))
-        cuadros = [recortar(rgba, o) for o in separar_objetos(rgba)]
-        # Cada hoja viene a otra escala: se lleva a la estatura del niño (~156 px de pie).
-        # `de_pie`: índice de un cuadro donde está parada derecha, para medirla.
-        factor = 156 / cuadros[de_pie].height
-        return [c.resize((round(c.width * factor), round(c.height * factor)), Image.Resampling.LANCZOS) for c in cuadros]
-
-    # Hoja base (de ella solo se usa "quieta") + hojas corregidas, porque en la base varias poses
-    # salieron con la ropa del niño. Índices: 23-29 caminar, 30-36 correr (nina_plataformas_correr),
-    # 37-49 poses (nina_plataformas_poses: saltar, saltar, caer, de pie, agachar, recoger, ...).
-    cuadros = (cuadros_de("nina_plataformas.jpg") + cuadros_de("nina_plataformas_correr.jpg")
-        + cuadros_de("nina_plataformas_poses.jpg", de_pie=3))
+    """La niña en los niveles, con el mismo dibujo del valle (nina_aerea.png): de perfil camina, corre,
+    salta y nada; de espaldas trepa; y agachada recoge."""
+    cuadros = _cuadros_nina(156)
+    perfil = [c.transpose(Image.Transpose.FLIP_LEFT_RIGHT) for c in cuadros[8:16]]  # el arte mira a la derecha
     animaciones = {
-            "idle": ([0, 1], 2.0, True),
-            "caminar": ([23, 24, 25, 26, 27, 28, 29], 10.0, True),
-            "correr": ([30, 31, 32, 33, 34, 35, 36], 12.0, True),
-            "saltar": ([37], 1.0, False),
-            "caer": ([39], 1.0, False),
-            "agachar": ([41], 1.0, False),
-            "interactuar": ([42], 1.0, False),
+        "idle": ([0], 2.0, True), "caminar": (list(range(8)), 10.0, True), "correr": (list(range(8)), 14.0, True),
+        "saltar": ([2], 1.0, False), "caer": ([5], 1.0, False), "agachar": ([8], 1.0, False), "interactuar": ([8], 1.0, False),
     }
-    # Solo los cuadros que se usan (las filas viejas de caminar/correr quedan fuera del atlas).
-    usados = sorted({i for indices, _, _ in animaciones.values() for i in indices})
-    nuevo = {orig: n for n, orig in enumerate(usados)}
-    animaciones = {k: ([nuevo[i] for i in v[0]], v[1], v[2]) for k, v in animaciones.items()}
-    construir_atlas(
-        [cuadros[i] for i in usados],
-        animaciones,
-        # Celdas más anchas que las de Gara: el cuadro de caída es ancho y, centrado por el torso,
-        # tocaría el borde con 160 px.
-        (200, 176),
-        ASSETS / "characters/nina/nina_atlas.png",
-        ASSETS / "characters/nina/nina_frames.tres",
-        "res://assets/characters/nina/nina_atlas.png",
-        anclar_torso=True,
-    )
+    tres = ASSETS / "characters/nina/nina_frames.tres"
+    construir_atlas(perfil + [cuadros[31]], animaciones, (200, 176), ASSETS / "characters/nina/nina_atlas.png", tres,
+                    "res://assets/characters/nina/nina_atlas.png", anclar_torso=True)
+    agregar_animacion(tres, "trepar", cuadros[16:24], 8.0, (200, 176))
+    # Nado: de perfil, acostada hacia adelante y moviendo las piernas.
+    nado = []
+    for c in perfil:
+        girado = c.rotate(-60, Image.Resampling.BICUBIC, expand=True)
+        nado.append(_sin_medios_tonos(girado.crop(girado.getbbox())))
+    agregar_animacion(tres, "nadar", nado, 8.0, (200, 176))
+
+
+def _sin_medios_tonos(img: Image.Image) -> Image.Image:
+    """Orilla nítida: cada pixel se ve o no se ve (las orillas transparentes dejaban un halo)."""
+    img.putalpha(img.getchannel("A").point(lambda a: 255 if a >= 128 else 0))
+    return img
+
+
+def _cuadros_nina(alto: int) -> list[Image.Image]:
+    """Los 32 cuadros de nina_aerea.png a esa estatura, con el cabello café del retrato (no morado)."""
+    rgba = quitar_fondo(cargar("nina_aerea.png"))
+    r, g, b = (rgba[..., i].astype(int) for i in range(3))
+    morado = (b > g) & (r < 190)
+    rgba[..., 2] = np.where(morado, g * 0.8, b).astype(np.uint8)
+    objetos = separar_objetos(rgba)
+    if len(objetos) != 32:
+        raise SystemExit(f"nina_aerea.png: se esperaban 32 cuadros y se encontraron {len(objetos)}")
+    cuadros = [recortar(rgba, o) for o in _por_filas(objetos, alto_fila=rgba.shape[0] // 4)]
+    altos = sorted(c.height for c in cuadros[:24])
+    factor = alto / altos[len(altos) // 2]
+    return [_sin_medios_tonos(c.resize((round(c.width * factor), round(c.height * factor)), Image.Resampling.LANCZOS)) for c in cuadros]
 
 
 def agregar_animacion(tres: Path, nombre: str, cuadros: list[Image.Image], fps: float, celda: tuple[int, int]) -> None:
@@ -222,15 +216,12 @@ def agregar_animacion(tres: Path, nombre: str, cuadros: list[Image.Image], fps: 
 
 def nadar() -> None:
     """Animación de nado (si ya se generó el arte): gara_nadar.* y nina_nadar.* en fuente_ia."""
-    for carpeta, celda in [("gara", (160, 176)), ("nina", (200, 176))]:
+    for carpeta, celda in [("gara", (160, 176))]:
         fuente = next((f.name for f in arte.FUENTE.glob(f"{carpeta}_nadar.*")), None)
         if fuente is None:
             print(f"  (sin arte de nado para {carpeta})")
             continue
         img = cargar(fuente)
-        if carpeta == "nina":
-            # La hoja de la niña trae abajo otra cuadrícula (caminando en el valle): solo la mitad de arriba.
-            img = img[:375]
         rgba = quitar_fondo(img)
         # Los 6 objetos más grandes son los cuadros (las burbujas sueltas se descartan).
         objs = sorted(separar_objetos(rgba, union=14), key=lambda o: -o["mascara"].sum())[:6]
@@ -241,7 +232,7 @@ def nadar() -> None:
 
 
 def trepar() -> None:
-    for fuente, carpeta, usar, celda in [("gara_trepar.jpg", "gara", None, (160, 176)), ("nina_trepar.jpg", "nina", 7, (200, 176))]:
+    for fuente, carpeta, usar, celda in [("gara_trepar.jpg", "gara", None, (160, 176))]:
         rgba = quitar_fondo(cargar(fuente))
         objs = separar_objetos(rgba)
         if usar:
@@ -270,7 +261,9 @@ def guardianes() -> None:
 def retratos() -> None:
     """Retratos de los diálogos: niño a la izquierda, niña a la derecha; en un cuadrado, pegados abajo."""
     rgba = quitar_fondo(cargar("retratos.png"))
-    for carpeta, obj in zip(["gara", "nina"], separar_objetos(rgba)):
+    # Del niño se usa el de retratos.jpg: es el que coincide con su cabello y su ropa en el juego.
+    nino = quitar_fondo(cargar("retratos.jpg"))
+    for carpeta, rgba, obj in [("gara", nino, separar_objetos(nino)[0]), ("nina", rgba, separar_objetos(rgba)[1])]:
         busto = recortar(rgba, obj)
         lado = max(busto.size)
         cuadro = Image.new("RGBA", (lado, lado))
@@ -954,7 +947,7 @@ def frutales():
         objetos("granja_platillos2.png", ["guacamole", "agua_limon", "ate_guayaba"], "ui/granja")
 
 
-GRUPOS = {"frutales": frutales, "caminos": caminos, "animales_granja": animales_granja, "decoraciones": decoraciones, "granja": granja, "animales_valle": animales_valle, "casa": casa, "guardianes": guardianes, "valle": valle, "zona1": zona1, "personajes": personajes, "ui": ui, "tactil": tactil, "nina_aerea": nina_aerea, "retratos": retratos, "filtro": puzzle_filtro, "zona2": zona2, "bitacora": bitacora, "zona3": zona3}
+GRUPOS = {"frutales": frutales, "caminos": caminos, "animales_granja": animales_granja, "decoraciones": decoraciones, "granja": granja, "animales_valle": animales_valle, "casa": casa, "guardianes": guardianes, "valle": valle, "zona1": zona1, "personajes": personajes, "ui": ui, "tactil": tactil, "nina_aerea": nina_aerea, "nina_plataformas": nina_plataformas, "retratos": retratos, "filtro": puzzle_filtro, "zona2": zona2, "bitacora": bitacora, "zona3": zona3}
 
 if __name__ == "__main__":
     for nombre in sys.argv[1:] or GRUPOS:

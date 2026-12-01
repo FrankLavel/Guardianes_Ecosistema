@@ -34,8 +34,11 @@ var _arrastrando := false
 var _presionado := false
 var _movido := false
 var _inicio_toque := Vector2.ZERO
-const ARRASTRE_MIN := 14.0
+const ARRASTRE_MIN := 30.0
+## Lo que va en la mano ya lo traía antes de este toque (al levantar el dedo se suelta).
+var _ya_en_mano := false
 var _sin_hojas := false
+var _en_pantalla := Vector2.ZERO
 
 
 func _ready() -> void:
@@ -118,6 +121,16 @@ func salir() -> void:
 	_capa.visible = false
 
 
+## Dónde fue el último toque o clic. Se toma del evento: en el celular no hay un cursor que preguntar.
+func _input(evento: InputEvent) -> void:
+	if evento is InputEventMouse:
+		_en_pantalla = evento.position
+
+
+func _punto() -> Vector2:
+	return get_canvas_transform().affine_inverse() * _en_pantalla
+
+
 func _unhandled_input(evento: InputEvent) -> void:
 	if not activo:
 		if evento.is_action_pressed("decorar") and puede_abrir():
@@ -134,21 +147,19 @@ func _unhandled_input(evento: InputEvent) -> void:
 			_presionado = true
 			_movido = false
 			_inicio_toque = evento.position
-			if _cargando:
-				# Con el dedo no hay "pasar el mouse": primero se lleva a donde se tocó.
-				_mover(_cargando, get_global_mouse_position() + _agarre)
-				_cabe = cabe(_cargando)
-				_soltar()
-			else:
-				_agarrar(get_global_mouse_position())
+			_ya_en_mano = _cargando != null
+			if not _ya_en_mano:
+				_agarrar(_punto())
 		else:
 			_presionado = false
-			if _cargando and _movido:
-				# Se arrastró con el dedo: al levantarlo se suelta (si no cabe, se queda en la mano).
+			if _cargando and (_movido or _ya_en_mano):
+				# Al levantar el dedo se suelta ahí (si no cabe, se queda en la mano).
+				_mover(_cargando, _punto() + _agarre)
+				_cabe = cabe(_cargando)
 				_soltar()
-			elif not _cargando and not _movido and Granja.se_puede_expandir(Granja.celda_de(get_global_mouse_position())):
+			elif not _cargando and not _movido and Granja.se_puede_expandir(Granja.celda_de(_punto())):
 				Sonido.efecto("boton")
-				Granja.abrir_expandir(Granja.celda_de(get_global_mouse_position()))
+				Granja.abrir_expandir(Granja.celda_de(_punto()))
 		get_viewport().set_input_as_handled()
 	elif evento is InputEventMouseButton and evento.pressed and evento.button_index == MOUSE_BUTTON_RIGHT and _cargando:
 		_cancelar()
@@ -175,7 +186,7 @@ func _process(_delta: float) -> void:
 		queue_redraw()
 	if _cargando == null:
 		return
-	_mover(_cargando, get_global_mouse_position() + _agarre)
+	_mover(_cargando, _punto() + _agarre)
 	_cabe = cabe(_cargando)
 	_cargando.modulate = VERDE if _cabe else ROJO
 
@@ -193,27 +204,32 @@ func empezar_nueva(id: String) -> void:
 		_cancelar()
 	if Granja.datos["frutales"].has(id):
 		var arbol: Frutal = valle.nuevo_frutal(id)
-		arbol.global_position = get_global_mouse_position()
+		arbol.global_position = _punto()
 		_tomar(arbol, true)
 		return
 	var decoracion := Decoracion.new()
 	decoracion.id = id
-	decoracion.global_position = get_global_mouse_position()
+	decoracion.global_position = _punto()
 	valle.get_node("Objetos").add_child(decoracion)
 	_tomar(decoracion, true)
 
 
 func _agarrar(punto: Vector2) -> void:
 	var elegido: Node2D
+	var afuera := false
 	for nodo in get_tree().get_nodes_in_group(&"movible"):
 		# Si hay varias cosas bajo el mouse se agarra la más chica (la decoración, no el corral). Los
 		# árboles y rocas de fuera de la granja no se tocan.
-		if nodo.contiene(punto) and Granja.en_la_granja(nodo.huella()) \
+		if nodo.contiene(punto) and not Granja.en_la_granja(nodo.huella()):
+			afuera = true
+		elif nodo.contiene(punto) and Granja.en_la_granja(nodo.huella()) \
 				and (elegido == null or nodo.huella().get_area() < elegido.huella().get_area()):
 			elegido = nodo
 	if elegido:
 		_tomar(elegido, false)
 		_agarre = elegido.global_position - punto
+	elif afuera:
+		valle.avisar("Eso está fuera de tu granja. Toca el terreno azul de junto para agrandarla.")
 
 
 func _tomar(nodo: Node2D, nueva: bool) -> void:
@@ -350,9 +366,9 @@ func _pintar_input(evento: InputEvent) -> void:
 	if evento is InputEventMouseButton and evento.button_index == MOUSE_BUTTON_LEFT:
 		_arrastrando = evento.pressed
 		if evento.pressed:
-			_pintar_en(get_global_mouse_position())
+			_pintar_en(_punto())
 	elif evento is InputEventMouseMotion and _arrastrando:
-		_pintar_en(get_global_mouse_position())
+		_pintar_en(_punto())
 	elif (evento is InputEventMouseButton and evento.pressed and evento.button_index == MOUSE_BUTTON_RIGHT) \
 			or evento.is_action_pressed("pausa") or evento.is_action_pressed("ui_cancel") or evento.is_action_pressed("decorar"):
 		pintar = ""
@@ -420,11 +436,11 @@ func _pintar_en(punto: Vector2) -> void:
 func _draw() -> void:
 	if pintar.is_empty():
 		return
-	var celda := celda_de_camino(get_global_mouse_position())
+	var celda := celda_de_camino(_punto())
 	var r := Granja.rect_de_camino(celda)
 	var se_puede := se_puede_pintar(celda)
 	if pinta_milpa():
-		var surco := Granja.celda_milpa_de(get_global_mouse_position())
+		var surco := Granja.celda_milpa_de(_punto())
 		r = Granja.rect_de_milpa(surco)
 		se_puede = se_puede_arar(surco)
 	var quitando := pintar in ["quitar", "quitar_milpa"]
@@ -469,11 +485,14 @@ func _cabe_rect(huella: Rect2, nodo: Node2D, ignorar: Array = [], con_milpa := t
 	var consulta := PhysicsShapeQueryParameters2D.new()
 	consulta.shape = forma
 	consulta.transform = Transform2D(0.0, huella.get_center())
+	# `exclude` entrega una copia: se le asigna la lista completa (con append chocaba consigo mismo).
+	var propios: Array[RID] = []
 	if nodo is StaticBody2D:
-		consulta.exclude.append(nodo.get_rid())
+		propios.append(nodo.get_rid())
 	if nodo:
 		for cuerpo in nodo.find_children("*", "StaticBody2D", true, false):
-			consulta.exclude.append(cuerpo.get_rid())
+			propios.append(cuerpo.get_rid())
+	consulta.exclude = propios
 	for choque in get_world_2d().direct_space_state.intersect_shape(consulta, 16):
 		if not choque["collider"] is CharacterBody2D and not _ignorado(choque["collider"], ignorar):
 			return false

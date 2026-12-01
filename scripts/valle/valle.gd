@@ -16,7 +16,7 @@ const PUERTA_CASA := Vector2(1615, 905)
 ## Centro del corral de las gallinas si el jugador no lo ha movido; los corrales de las otras especies
 ## buscan un lugar libre cerca de aquí (ver Corral).
 const CORRAL := Vector2(1375, 1195)
-const ADORNOS_MOVIBLES := ["ArbustoFlores", "Encino", "Oyamel", "Piedras", "RocaGrande", "Sabino", "Tocon"]
+const ADORNOS_MOVIBLES := ["ArbustoFlores", "Cerca", "Encino", "Oyamel", "Piedras", "RocaGrande", "Sabino", "Tocon"]
 ## Lo que se puede quitar para hacerle lugar a un corral nuevo (los árboles y las rocas grandes no).
 const ADORNOS_CHICOS := ["ArbustoFlores", "Piedras", "Tocon"]
 const ADORNO := preload("res://scripts/valle/adorno.gd")
