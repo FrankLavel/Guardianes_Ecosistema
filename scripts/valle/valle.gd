@@ -250,6 +250,9 @@ func _crear_granja() -> void:
 	add_child(caminos)
 	move_child(caminos, $Caminos.get_index() + 1)
 	_actualizar_caminos_viejos()
+	var clima := Clima.new()
+	clima.name = "Clima"
+	add_child(clima)
 	var necesidades := Necesidades.new()
 	necesidades.name = "Necesidades"
 	necesidades.valle = self
@@ -607,6 +610,33 @@ func _atender_corral(animal: AnimalValle) -> void:
 	_actualizar_corral()
 
 
+## Tocar (o hacer clic en) el globito de un animal le da de comer o recoge lo que dio, sin acercarse;
+## tocar el comedero atiende a todo el corral. Devuelve si había algo ahí.
+func tocar_globito(punto: Vector2) -> bool:
+	if Juego.entrada_bloqueada or Dialogo.activo or (decorador and decorador.activo):
+		return false
+	var elegido: AnimalValle
+	for animal in _animales_de_corral():
+		if animal.burbuja_contiene(punto) and (elegido == null
+				or animal.global_position.distance_squared_to(punto) < elegido.global_position.distance_squared_to(punto)):
+			elegido = animal
+	if elegido:
+		_atender_corral(elegido)
+		return true
+	for corral: Corral in corrales.values():
+		if corral.comedero.contiene(punto):
+			_atender_corral_entero(corral)
+			return true
+	return false
+
+
+## Con el mouse (en pantallas táctiles lo llama Tactil).
+func _unhandled_input(evento: InputEvent) -> void:
+	if not Tactil.activo and evento is InputEventMouseButton and evento.pressed and evento.button_index == MOUSE_BUTTON_LEFT \
+			and tocar_globito(get_global_mouse_position()):
+		get_viewport().set_input_as_handled()
+
+
 ## El comedero: a todos los animales del corral se les da de comer y se recoge lo que ya dieron.
 func _atender_corral_entero(corral: Corral) -> void:
 	var ids: Array[String] = []
@@ -632,14 +662,23 @@ func _actualizar_corral() -> void:
 		if estado["listo"] and not producto.is_empty():
 			animal.mostrar_burbuja(Granja.icono(producto))
 		elif int(estado["comio"]) != Juego.dia:
-			animal.mostrar_burbuja(Granja.icono("maiz"))
+			# Si ayer tampoco comió se ve triste; si no, nada más tiene hambre.
+			var triste := int(estado["comio"]) >= 0 and int(estado["comio"]) < Juego.dia - 1
+			animal.mostrar_burbuja(Granja.icono("triste" if triste else "maiz"))
 		else:
 			animal.mostrar_burbuja(null)
+		var comio := int(estado["comio"]) == Juego.dia
+		# Acaba de comer: se nota en el momento.
+		if comio and not animal.contento:
+			animal.mostrar_corazon()
+		animal.contento = comio
 
 
 ## Pesca responsable: se espera a que pique y se presiona E a tiempo. Las crías se regresan al agua
 ## y solo se pueden sacar PESCA_POR_DIA peces al día.
 var _pescando := false
+var _llueve := false
+var _nublado := 0.0
 
 
 ## Se mete al río, nada un poco y sale. Sin jabón: lo que se echa al río le llega a los peces.
@@ -774,8 +813,17 @@ func objetivo_actual() -> String:
 	return "¡El valle está restaurado!"
 
 
-func _process(_delta: float) -> void:
-	_noche.color = Juego.color_del_cielo()
+func _process(delta: float) -> void:
+	var llueve := Juego.lloviendo()
+	_nublado = lerpf(_nublado, 1.0 if llueve else 0.0, minf(delta * 0.7, 1.0))
+	_noche.color = Juego.color_del_cielo() * Color.WHITE.lerp(Color(0.72, 0.78, 0.86), _nublado)
+	if llueve != _llueve:
+		_llueve = llueve
+		_al_cambiar_noche(Juego.es_de_noche)
+		hud.actualizar_reloj()
+		avisar("¡Empezó a llover! La lluvia riega tu milpa." if llueve else "Dejó de llover.")
+	if llueve:
+		Granja.regar_con_lluvia()
 	hud.actualizar_energia(Juego.energia)
 	hud.actualizar_nivel()
 	# La casa enciende su luz desde que empieza a oscurecer.
@@ -783,7 +831,7 @@ func _process(_delta: float) -> void:
 
 
 func _al_cambiar_noche(es_noche: bool) -> void:
-	Sonido.musica("valle_noche" if es_noche else "valle")
+	Sonido.musica("lluvia" if Juego.lloviendo() else ("valle_noche" if es_noche else "valle"))
 
 
 func _al_cambiar_hora(_hora: int) -> void:

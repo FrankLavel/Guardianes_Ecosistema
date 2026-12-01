@@ -122,7 +122,10 @@ func poner_giro(nuevo: int) -> void:
 
 func _acomodar_comedero() -> void:
 	if comedero:
-		comedero.position = Vector2(60, 150) * tamano if giro == 0 else Vector2(0, RECTO[giro].y * tamano + 26)
+		comedero.position = Vector2(40, 78) * tamano
+		# Adentro, junto a la cerca de enfrente: se alcanza desde afuera.
+		if giro > 0:
+			comedero.position = Vector2(0, RECTO[giro].y * tamano - 42)
 
 
 ## El pie de la rampa del gallinero.

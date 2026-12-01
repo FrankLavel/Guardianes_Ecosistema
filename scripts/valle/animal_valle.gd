@@ -40,6 +40,10 @@ var _dormido := false
 var _alto_alerta := 0.0
 var _salto_alerta: Tween
 var _burbuja: Panel
+const CORAZON := preload("res://assets/ui/granja/corazon.png")
+## Ya comió hoy (los del corral).
+var contento := false
+var _falta_corazon := randf_range(2.0, 10.0)
 
 @onready var sprite: AnimatedSprite2D = $Sprite
 @onready var _sombra: Polygon2D = $Sombra
@@ -81,6 +85,7 @@ func actualizar_visibilidad() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_latir(delta)
 	if _hablando or Juego.entrada_bloqueada:
 		_animar(Vector2.ZERO)
 		return
@@ -200,6 +205,7 @@ func mostrar_burbuja(textura: Texture2D) -> void:
 		estilo.set_corner_radius_all(24)
 		_burbuja.add_theme_stylebox_override("panel", estilo)
 		_burbuja.size = Vector2(58, 58)
+		_burbuja.z_index = 15
 		_burbuja.position = Vector2(-29, _alto_alerta - 4)
 		_burbuja.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var imagen := TextureRect.new()
@@ -215,6 +221,39 @@ func mostrar_burbuja(textura: Texture2D) -> void:
 		flotar.tween_property(_burbuja, "position:y", _alto_alerta - 4, 0.7).set_trans(Tween.TRANS_SINE)
 	_burbuja.visible = textura != null
 	(_burbuja.get_node("Icono") as TextureRect).texture = textura
+
+
+## Si el toque cae en su globito (con un poco de margen para el dedo).
+func burbuja_contiene(punto: Vector2) -> bool:
+	return visible and _burbuja != null and _burbuja.visible \
+		and Rect2(global_position + _burbuja.position, _burbuja.size).grow(16).has_point(punto)
+
+
+## Un corazón que sube: está contento.
+func mostrar_corazon() -> void:
+	if not visible or Juego.es_de_noche:
+		return
+	var corazon := Sprite2D.new()
+	corazon.texture = CORAZON
+	corazon.position = Vector2(randf_range(-12, 12), _alto_alerta + 40.0)
+	corazon.scale = Vector2.ONE * 0.2
+	corazon.z_index = 15
+	add_child(corazon)
+	var subir := corazon.create_tween()
+	subir.tween_property(corazon, "scale", Vector2.ONE * 0.8, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	subir.tween_property(corazon, "position:y", corazon.position.y - 55.0, 1.0)
+	subir.parallel().tween_property(corazon, "modulate:a", 0.0, 0.5).set_delay(0.5)
+	subir.tween_callback(corazon.queue_free)
+
+
+## Los que ya comieron y están contentos sueltan un corazón de vez en cuando.
+func _latir(delta: float) -> void:
+	if not contento:
+		return
+	_falta_corazon -= delta
+	if _falta_corazon <= 0.0:
+		_falta_corazon = randf_range(8.0, 16.0)
+		mostrar_corazon()
 
 
 func mostrar_alerta(texto: String) -> void:

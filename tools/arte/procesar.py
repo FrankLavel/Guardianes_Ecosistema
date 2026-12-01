@@ -976,6 +976,27 @@ def postes() -> None:
         guardar(icono, ASSETS / "ui/granja" / f"{nombre}.png")
 
 
+def animos() -> None:
+    """Corazón (contento) y carita triste (lleva días sin comer) de los animales del corral."""
+    negro = (58, 24, 30, 255)
+    img = Image.new("RGBA", (16, 16))
+    d = ImageDraw.Draw(img)
+    for color, m in [(negro, 0), ((232, 64, 84, 255), 1)]:
+        d.ellipse((1 + m, 2 + m, 8, 9 - m + 1), fill=color)
+        d.ellipse((7, 2 + m, 14 - m, 9 - m + 1), fill=color)
+        d.polygon([(1 + m, 7), (14 - m, 7), (8, 14 - m), (7, 14 - m)], fill=color)
+    d.rectangle((4, 4, 5, 5), fill=(255, 190, 200, 255))
+    guardar(img.resize((48, 48), Image.Resampling.NEAREST), ASSETS / "ui/granja/corazon.png")
+    img = Image.new("RGBA", (16, 16))
+    d = ImageDraw.Draw(img)
+    d.ellipse((1, 1, 14, 14), fill=(120, 170, 225, 255), outline=(40, 50, 90, 255))
+    d.rectangle((4, 5, 5, 7), fill=(40, 50, 90, 255))
+    d.rectangle((10, 5, 11, 7), fill=(40, 50, 90, 255))
+    d.arc((4, 9, 11, 15), 190, 350, fill=(40, 50, 90, 255))
+    d.rectangle((4, 9, 4, 11), fill=(225, 245, 255, 255))
+    guardar(img.resize((96, 96), Image.Resampling.NEAREST), ASSETS / "ui/granja/triste.png")
+
+
 def iconos_milpa() -> None:
     """Íconos de la tierra de la milpa: un cuadro arado sobre el pasto, solo, con + y con una cruz."""
     pasto = Image.open(ASSETS / "maps/valle/texturas/pasto.png").convert("RGBA").resize((48, 48))
@@ -1018,7 +1039,7 @@ def frutales():
         objetos("granja_platillos2.png", ["guacamole", "agua_limon", "ate_guayaba"], "ui/granja")
 
 
-GRUPOS = {"frutales": frutales, "caminos": caminos, "postes": postes, "iconos_milpa": iconos_milpa, "animales_granja": animales_granja, "decoraciones": decoraciones, "granja": granja, "animales_valle": animales_valle, "casa": casa, "guardianes": guardianes, "valle": valle, "zona1": zona1, "personajes": personajes, "ui": ui, "tactil": tactil, "nina_aerea": nina_aerea, "nina_plataformas": nina_plataformas, "retratos": retratos, "filtro": puzzle_filtro, "zona2": zona2, "bitacora": bitacora, "zona3": zona3}
+GRUPOS = {"frutales": frutales, "caminos": caminos, "postes": postes, "animos": animos, "iconos_milpa": iconos_milpa, "animales_granja": animales_granja, "decoraciones": decoraciones, "granja": granja, "animales_valle": animales_valle, "casa": casa, "guardianes": guardianes, "valle": valle, "zona1": zona1, "personajes": personajes, "ui": ui, "tactil": tactil, "nina_aerea": nina_aerea, "nina_plataformas": nina_plataformas, "retratos": retratos, "filtro": puzzle_filtro, "zona2": zona2, "bitacora": bitacora, "zona3": zona3}
 
 if __name__ == "__main__":
     for nombre in sys.argv[1:] or GRUPOS:

@@ -86,3 +86,73 @@ func test_avisa_lo_mas_urgente_y_dormir_y_banarse_lo_arreglan() -> void:
 	assert_false(Juego.entrada_bloqueada)
 	Juego.pasar_la_noche()
 	assert_eq(Necesidades.urgente(), "")
+
+
+func test_el_comedero_queda_dentro_del_corral_y_se_alcanza_desde_afuera() -> void:
+	var corral: Corral = valle.corrales["gallina"]
+	for giro in [0, 1, 2]:
+		corral.poner_giro(giro)
+		var p: Vector2 = corral.comedero.position
+		if giro == 0:
+			# El rombo: adentro si está arriba del vértice y de los lados de abajo.
+			assert_lt(absf(p.x) / (272.0 * corral.tamano) + p.y / (135.0 * corral.tamano), 1.0)
+		else:
+			var medio: Vector2 = Corral.RECTO[giro] * corral.tamano
+			assert_true(Rect2(-medio, medio * 2.0).has_point(p), "Adentro en el giro %d" % giro)
+			valle.gara.global_position = corral.global_position + Vector2(p.x, medio.y + 26.0)
+			await wait_physics_frames(4)
+			assert_has(valle.gara._interactuables, corral.comedero, "Se alcanza en el giro %d" % giro)
+
+
+func test_el_globito_se_toca_de_lejos_para_dar_de_comer_y_recoger() -> void:
+	valle.gara.global_position = Vector2(2400, 1400)
+	var animal: AnimalValle = valle.corrales["gallina"].animales[0]
+	var id: String = animal.get_meta(&"corral")
+	valle._actualizar_corral()
+	assert_true(_tocar(animal))
+	assert_eq(int(Juego.corral[id]["comio"]), Juego.dia, "Comió")
+	assert_true(animal.contento)
+	assert_false(animal._burbuja.visible)
+	Juego.corral[id]["listo"] = true
+	valle._actualizar_corral()
+	var antes := Granja.cantidad("huevo")
+	assert_true(_tocar(animal))
+	assert_gt(Granja.cantidad("huevo"), antes, "Se recogió")
+	assert_false(valle.tocar_globito(Vector2(2500, 300)), "En el pasto no hay nada")
+
+
+func _tocar(animal: AnimalValle) -> bool:
+	return valle.tocar_globito(animal.global_position + animal._burbuja.position + Vector2(29, 29))
+
+
+func test_triste_si_ayer_tampoco_comio() -> void:
+	var animal: AnimalValle = valle.corrales["gallina"].animales[0]
+	Juego.dia = 5
+	Juego.corral[animal.get_meta(&"corral")] = {"comio": 3, "listo": false}
+	valle._actualizar_corral()
+	assert_eq(animal._burbuja.get_node("Icono").texture, Granja.icono("triste"))
+	Juego.corral[animal.get_meta(&"corral")] = {"comio": 4, "listo": false}
+	valle._actualizar_corral()
+	assert_eq(animal._burbuja.get_node("Icono").texture, Granja.icono("maiz"))
+
+
+func test_la_lluvia_riega_la_milpa() -> void:
+	var dias := range(1, 61).filter(func(d): return Juego.lluvia_del_dia(d) != Vector2.ZERO)
+	assert_between(dias.size(), 10, 32, "Llueve algunos días")
+	assert_false(1 in dias, "El primer día no")
+	Juego.dia = dias[0]
+	Juego.hora = Juego.lluvia_del_dia(dias[0]).x + 0.2
+	assert_true(Juego.lloviendo())
+	Juego.parcelas[0] = {"cultivo": "maiz", "etapa": 0, "regada": false, "horas": 0.0}
+	await wait_process_frames(3)
+	assert_true(Granja.parcela(0)["regada"], "La regó la lluvia")
+	assert_false(Granja.parcela(1)["regada"], "Lo que no está sembrado no")
+	Juego.hora = Juego.lluvia_del_dia(dias[0]).y + 0.2
+	assert_false(Juego.lloviendo())
+
+
+func test_neblina_y_luciernagas_a_su_hora() -> void:
+	assert_gt(Clima.neblina_a(6.0), 0.9)
+	assert_eq(Clima.neblina_a(12.0), 0.0)
+	assert_true(Clima.hay_luciernagas(22.0))
+	assert_false(Clima.hay_luciernagas(12.0))

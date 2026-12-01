@@ -232,7 +232,18 @@ def loop(partes) -> np.ndarray:
     return s[:largo]
 
 
-def ambiente() -> None:
+def lluvia(n: int) -> np.ndarray:
+    """Lluvia pareja: el rumor de muchas gotas y algunas más cercanas."""
+    s = (filtrar(rng.normal(0, 1, n), 400, 5000) * 0.5 + filtrar(rng.normal(0, 1, n), 120, 500) * 0.3) * lfo(n, 0.3, 0.75)
+    for _ in range(int(n / FS * 14)):
+        f0 = rng.uniform(900, 2600)
+        gota = tono(np.linspace(f0, f0 * 0.7, int(FS * 0.03)), 0.03, "seno", 0.001, 0.01, 0.12)
+        i = rng.integers(0, n - len(gota))
+        s[i : i + len(gota)] += gota
+    return s
+
+
+def ambiente(solo: list[str] | None = None) -> None:
     # Volumen (RMS) de cada lugar: la casa es tranquila, el río y el valle más vivos.
     lugares = {
         "valle": [viento, pajaros],
@@ -240,12 +251,15 @@ def ambiente() -> None:
         "rio": [corriente, lambda n: pajaros(n, 10), lambda n: viento(n, vol=0.1)],
         "bosque": [lambda n: viento(n, 150, 2500, 0.3), lambda n: pajaros(n, 18), carpintero],
         "lago": [olas, ranas, lambda n: pajaros(n, 8)],
+        "lluvia": [lluvia, lambda n: viento(n, vol=0.1)],
         "casa": [lambda n: viento(n, 60, 300, 0.05), lambda n: pajaros(n, 8, apagado=True)],
         "casa_noche": [lambda n: viento(n, 60, 300, 0.04), lambda n: filtrar(grillos(n), 200, 3000) * 0.6],
     }
-    volumen = {"valle": 0.08, "valle_noche": 0.06, "rio": 0.09, "bosque": 0.08, "lago": 0.07,
+    volumen = {"valle": 0.08, "valle_noche": 0.06, "rio": 0.09, "bosque": 0.08, "lago": 0.07, "lluvia": 0.07,
                "casa": 0.035, "casa_noche": 0.03}
     for nombre, capas in lugares.items():
+        if solo and nombre not in solo:
+            continue
         s = loop(capas)
         s *= volumen[nombre] / np.sqrt(np.mean(s ** 2))
         # guardar() normaliza al pico: se le pasa el pico que ya trae para conservar el volumen.

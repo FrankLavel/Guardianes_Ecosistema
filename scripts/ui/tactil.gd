@@ -243,7 +243,7 @@ func _input(evento: InputEvent) -> void:
 	if not activo or not _joystick.visible:
 		return
 	if evento is InputEventScreenTouch:
-		if evento.pressed and _tocar_objeto(evento.position):
+		if evento.pressed and (_tocar_globito(evento.position) or _tocar_objeto(evento.position)):
 			get_viewport().set_input_as_handled()
 		elif evento.pressed and _dedo < 0 and _zona_joystick(evento.position):
 			_dedo = evento.index
@@ -344,10 +344,8 @@ func _tocar_objeto(punto: Vector2) -> bool:
 	var lugar: Vector2 = objeto.get_global_transform_with_canvas().origin
 	if not Rect2(lugar - Vector2(130, 230), Vector2(260, 300)).has_point(punto):
 		return false
-	for boton: TouchScreenButton in _botones.values():
-		var radio := boton.texture_normal.get_width() / 2.0
-		if boton.visible and punto.distance_to(boton.position + Vector2(radio, radio)) <= radio:
-			return false
+	if _sobre_boton(punto):
+		return false
 	_aprendio("interactuar")
 	var accion := InputEventAction.new()
 	accion.action = &"interactuar"
@@ -358,6 +356,21 @@ func _tocar_objeto(punto: Vector2) -> bool:
 		soltar.action = &"interactuar"
 		Input.parse_input_event(soltar))
 	return true
+
+
+func _sobre_boton(punto: Vector2) -> bool:
+	for boton: TouchScreenButton in _botones.values():
+		var radio := boton.texture_normal.get_width() / 2.0
+		if boton.visible and punto.distance_to(boton.position + Vector2(radio, radio)) <= radio:
+			return true
+	return false
+
+
+## Los globitos de los animales y los comederos se tocan desde lejos (ver valle.tocar_globito).
+func _tocar_globito(punto: Vector2) -> bool:
+	var escena := get_tree().current_scene
+	return escena.has_method("tocar_globito") and not _sobre_boton(punto) \
+		and escena.tocar_globito(get_viewport().canvas_transform.affine_inverse() * punto)
 
 
 # ---------------------------------------------------------------- Guía paso a paso

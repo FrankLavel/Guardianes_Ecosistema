@@ -359,6 +359,18 @@ func regar(i: int) -> bool:
 	return true
 
 
+## La lluvia riega todo lo sembrado. Devuelve cuántos surcos regó.
+func regar_con_lluvia() -> int:
+	var cuantos := 0
+	for p in Juego.parcelas:
+		if not p["cultivo"].is_empty() and not p["regada"] and int(p["etapa"]) < LISTO:
+			p["regada"] = true
+			cuantos += 1
+	if cuantos > 0:
+		parcelas_cambio.emit()
+	return cuantos
+
+
 ## Echarle abono (del cerdo) a lo que está creciendo: crece el doble de rápido.
 func abonar(i: int) -> bool:
 	var p := parcela(i)

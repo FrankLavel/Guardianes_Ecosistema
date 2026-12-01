@@ -279,6 +279,22 @@ func pasar_la_noche() -> void:
 	noche_cambio.emit(false)
 
 
+## De qué hora a qué hora llueve ese día (Vector2.ZERO = no llueve). Sale del número de día, así que es
+## igual al volver a cargar. Como uno de cada tres días, siempre de día para que se vea.
+func lluvia_del_dia(cual: int) -> Vector2:
+	var azar := RandomNumberGenerator.new()
+	azar.seed = hash("lluvia%d" % cual)
+	if cual < 2 or azar.randf() > 0.34:
+		return Vector2.ZERO
+	var empieza := azar.randf_range(8.0, 16.0)
+	return Vector2(empieza, empieza + azar.randf_range(2.5, 4.5))
+
+
+func lloviendo() -> bool:
+	var horas := lluvia_del_dia(dia)
+	return juego_terminado() and hora >= horas.x and hora < horas.y
+
+
 ## "7 de la mañana", "12 del día", "3 de la tarde", "9 de la noche".
 func texto_hora() -> String:
 	var h := int(hora)

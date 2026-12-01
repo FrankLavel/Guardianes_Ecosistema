@@ -52,7 +52,7 @@ func actualizar_nivel() -> void:
 
 
 func actualizar_reloj() -> void:
-	%Reloj.text = "Día %d · %s" % [Juego.dia, Juego.texto_hora()]
+	%Reloj.text = "Día %d · %s%s" % [Juego.dia, Juego.texto_hora(), " · Lluvia" if Juego.lloviendo() else ""]
 
 
 ## `hojas` < 0: todavía no se muestran (se ganan después del final).

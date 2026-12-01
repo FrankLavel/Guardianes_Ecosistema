@@ -23,5 +23,9 @@ func _draw() -> void:
 	draw_rect(Rect2(24, -6, 6, 8), oscuro)
 
 
+func contiene(punto: Vector2) -> bool:
+	return Rect2(global_position - Vector2(50, 45), Vector2(100, 75)).has_point(punto)
+
+
 func _al_interactuar(_jugador: Node2D) -> void:
 	usado.emit(self)
