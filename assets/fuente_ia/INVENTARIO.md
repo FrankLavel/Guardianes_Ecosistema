@@ -55,6 +55,9 @@ Revisado el 16 de octubre de 2026. ✅ listo para integrar · ⚠️ usable con 
 | `zona2_carpintero.png` | Pájaro carpintero en un tronco | ✅ |
 | `zona2_monarca_vuelo.png` | Mariposa volando, 4 cuadros | ✅ |
 | `mari_retrato.png` | Retrato de Mari | ✅ |
+| `nina_lateral.png` | La niña de lado: correr, quieta, saltar, caer, recoger | ✅ |
+| `nina_nadar.png` / `nina_trepar.png` | La niña nadando / trepando (6 cuadros) | ✅ |
+| `gara_retrato.png` | Retrato del niño | ✅ |
 | `zona2_plataformas.png` | Suelo, islas, troncos, pilar, rampa y orillas de bosque | ✅ |
 | `gara_trepar.jpg` | El niño trepando de espaldas, 4 cuadros | ✅ |
 

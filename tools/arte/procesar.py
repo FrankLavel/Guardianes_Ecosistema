@@ -143,24 +143,44 @@ def nina_aerea() -> None:
 
 
 def nina_plataformas() -> None:
-    """La niña en los niveles, con el mismo dibujo del valle (nina_aerea.png): de perfil camina, corre,
-    salta y nada; de espaldas trepa; y agachada recoge."""
-    cuadros = _cuadros_nina(156)
-    perfil = [c.transpose(Image.Transpose.FLIP_LEFT_RIGHT) for c in cuadros[8:16]]  # el arte mira a la derecha
+    """La niña en los niveles. nina_lateral.png: 18 figuras (correr; quieta, parpadeo, impulso, subir, alto,
+    caer; aterrizar, agachada, inclinarse, recoger, levantarse, celebrar). Nado y trepar en su propia hoja."""
+    rgba, objs = _figuras_nina("nina_lateral.png", 18, 3)
+    factor = 156 / (objs[6]["caja"][3] - objs[6]["caja"][1])  # quieta: la estatura del niño
+    cuadros = [_escalar(recortar(rgba, o), factor) for o in objs]
     animaciones = {
-        "idle": ([0], 2.0, True), "caminar": (list(range(8)), 10.0, True), "correr": (list(range(8)), 14.0, True),
-        "saltar": ([2], 1.0, False), "caer": ([5], 1.0, False), "agachar": ([8], 1.0, False), "interactuar": ([8], 1.0, False),
+        "idle": ([6, 6, 6, 6, 6, 7], 2.0, True), "caminar": (list(range(6)), 10.0, True), "correr": (list(range(6)), 12.0, True),
+        "saltar": ([9], 1.0, False), "caer": ([11], 1.0, False), "agachar": ([13], 1.0, False), "interactuar": ([15], 1.0, False),
     }
     tres = ASSETS / "characters/nina/nina_frames.tres"
-    construir_atlas(perfil + [cuadros[31]], animaciones, (200, 176), ASSETS / "characters/nina/nina_atlas.png", tres,
+    construir_atlas(cuadros, animaciones, (200, 176), ASSETS / "characters/nina/nina_atlas.png", tres,
                     "res://assets/characters/nina/nina_atlas.png", anclar_torso=True)
-    agregar_animacion(tres, "trepar", cuadros[16:24], 8.0, (200, 176))
-    # Nado: de perfil, acostada hacia adelante y moviendo las piernas.
-    nado = []
-    for c in perfil:
-        girado = c.rotate(-60, Image.Resampling.BICUBIC, expand=True)
-        nado.append(_sin_medios_tonos(girado.crop(girado.getbbox())))
-    agregar_animacion(tres, "nadar", nado, 8.0, (200, 176))
+    # Al trepar, el cuadro 4 es igual al 1: se omite.
+    agregar_animacion(tres, "trepar", _alineados("nina_trepar.png", 0.42, (200, 176), [0, 1, 2, 4, 5], 1.0), 8.0, (200, 176))
+    agregar_animacion(tres, "nadar", _alineados("nina_nadar.png", 0.53, (200, 176), list(range(6)), 0.12), 8.0, (200, 176))
+
+
+def _alineados(fuente: str, factor: float, celda: tuple[int, int], usar: list[int], alto: float) -> list[Image.Image]:
+    """Los cuadros de una fila sin brincos: misma altura que en la hoja y centrados por lo que hay en la
+    fracción `alto` de arriba de cada figura (0.12: la cabeza; 1: el cuerpo entero)."""
+    rgba, objs = _figuras_nina(fuente, 6, 1)
+    objs = [objs[i] for i in usar]
+    y0, y1 = min(o["caja"][1] for o in objs), max(o["caja"][3] for o in objs)
+    ejes = [float(np.median(np.nonzero(o["mascara"][:max(1, int(o["mascara"].shape[0] * alto))])[1])) for o in objs]
+    izq = max(ejes)
+    der = max(o["caja"][2] - o["caja"][0] - e for o, e in zip(objs, ejes))
+    cuadros = []
+    for o, eje in zip(objs, ejes):
+        hoja = Image.new("RGBA", (round(izq + der) + 1, y1 - y0))
+        hoja.alpha_composite(recortar(rgba, o), (round(izq - eje), int(o["caja"][1] - y0)))
+        cuadros.append(_escalar(hoja, factor))
+    if cuadros[0].width > celda[0] or cuadros[0].height > celda[1]:
+        raise SystemExit(f"{fuente}: {cuadros[0].size} no cabe en {celda}")
+    return cuadros
+
+
+def _escalar(img: Image.Image, factor: float) -> Image.Image:
+    return _sin_medios_tonos(img.resize((round(img.width * factor), round(img.height * factor)), Image.Resampling.LANCZOS))
 
 
 def _sin_medios_tonos(img: Image.Image) -> Image.Image:
@@ -169,19 +189,23 @@ def _sin_medios_tonos(img: Image.Image) -> Image.Image:
     return img
 
 
-def _cuadros_nina(alto: int) -> list[Image.Image]:
-    """Los 32 cuadros de nina_aerea.png a esa estatura, con el cabello café del retrato (no morado)."""
-    rgba = quitar_fondo(cargar("nina_aerea.png"))
+def _figuras_nina(fuente: str, cuantas: int, filas: int) -> tuple[np.ndarray, list[dict]]:
+    """Las figuras de una hoja de la niña, por filas, con el cabello café del retrato (no morado)."""
+    rgba = quitar_fondo(cargar(fuente))
     r, g, b = (rgba[..., i].astype(int) for i in range(3))
-    morado = (b > g) & (r < 190)
-    rgba[..., 2] = np.where(morado, g * 0.8, b).astype(np.uint8)
+    rgba[..., 2] = np.where((b > g) & (r < 190), g * 0.8, b).astype(np.uint8)
     objetos = separar_objetos(rgba)
-    if len(objetos) != 32:
-        raise SystemExit(f"nina_aerea.png: se esperaban 32 cuadros y se encontraron {len(objetos)}")
-    cuadros = [recortar(rgba, o) for o in _por_filas(objetos, alto_fila=rgba.shape[0] // 4)]
+    if len(objetos) != cuantas:
+        raise SystemExit(f"{fuente}: se esperaban {cuantas} cuadros y se encontraron {len(objetos)}")
+    return rgba, _por_filas(objetos, alto_fila=rgba.shape[0] // filas)
+
+
+def _cuadros_nina(alto: int) -> list[Image.Image]:
+    rgba, objetos = _figuras_nina("nina_aerea.png", 32, 4)
+    cuadros = [recortar(rgba, o) for o in objetos]
     altos = sorted(c.height for c in cuadros[:24])
     factor = alto / altos[len(altos) // 2]
-    return [_sin_medios_tonos(c.resize((round(c.width * factor), round(c.height * factor)), Image.Resampling.LANCZOS)) for c in cuadros]
+    return [_escalar(c, factor) for c in cuadros]
 
 
 def agregar_animacion(tres: Path, nombre: str, cuadros: list[Image.Image], fps: float, celda: tuple[int, int]) -> None:
@@ -259,11 +283,10 @@ def guardianes() -> None:
 
 
 def retratos() -> None:
-    """Retratos de los diálogos: niño a la izquierda, niña a la derecha; en un cuadrado, pegados abajo."""
-    rgba = quitar_fondo(cargar("retratos.png"))
-    # Del niño se usa el de retratos.jpg: es el que coincide con su cabello y su ropa en el juego.
-    nino = quitar_fondo(cargar("retratos.jpg"))
-    for carpeta, rgba, obj in [("gara", nino, separar_objetos(nino)[0]), ("nina", rgba, separar_objetos(rgba)[1])]:
+    """Retratos de los diálogos, en un cuadrado, pegados abajo (en retratos.png la niña es la segunda)."""
+    for carpeta, fuente, i in [("gara", "gara_retrato.png", 0), ("nina", "retratos.png", 1)]:
+        rgba = quitar_fondo(cargar(fuente))
+        obj = separar_objetos(rgba)[i]
         busto = recortar(rgba, obj)
         lado = max(busto.size)
         cuadro = Image.new("RGBA", (lado, lado))
