@@ -312,9 +312,9 @@ func abrir_milpa(al_elegir: Callable) -> void:
 		nota += " En el nivel %d puedes tener más." % nivel_del_surco(surcos())
 	_contenido.add_child(_texto(nota + " Pon la tierra donde quieras, cuadro por cuadro.", 24, Color(0.85, 0.95, 0.8)))
 	var rejilla := _rejilla()
-	rejilla.add_child(_tarjeta("semilla_maiz", "Agregar tierra", {}, "%d disponibles" % (surcos() - hay), "AGREGAR",
+	rejilla.add_child(_tarjeta("milpa_agregar", "Agregar tierra", {}, "%d disponibles" % (surcos() - hay), "AGREGAR",
 		hay < surcos(), 1, func(): cerrar(); al_elegir.call("milpa"), "Toca o arrastra sobre el pasto para arar un cuadro nuevo."))
-	rejilla.add_child(_tarjeta("camino_quitar", "Quitar tierra", {}, "", "QUITAR", true, 1,
+	rejilla.add_child(_tarjeta("milpa_quitar", "Quitar tierra", {}, "", "QUITAR", true, 1,
 		func(): cerrar(); al_elegir.call("quitar_milpa"), "Solo se quitan los cuadros que no tienen nada sembrado."))
 
 
@@ -1312,17 +1312,46 @@ func _estado_energia() -> PanelContainer:
 ## Elegir qué sembrar en la parcela `i`. `al_plantar` se llama después de sembrar.
 func abrir_semillas(i: int, al_plantar: Callable) -> void:
 	_abrir("semillas", "¿Qué siembras?")
-	_contenido.add_child(_texto(datos["milpa"], 24, Color(0.85, 0.95, 0.8)))
-	var alguna := false
+	_contenido.add_child(_estado_milpa())
+	var rejilla := _rejilla()
 	for cultivo in datos["cultivos"]:
-		var semilla: String = datos["cultivos"][cultivo]["semilla"]
-		if cantidad(semilla) == 0:
-			continue
-		alguna = true
-		_contenido.add_child(_fila(semilla, "%s  x%d" % [nombre(semilla), cantidad(semilla)], "SEMBRAR",
-			func(): plantar(i, cultivo); cerrar(); al_plantar.call()))
-	if not alguna:
-		_contenido.add_child(_texto("No tienes semillas. Cosecha lo que sembraste: cada cosecha te da una semilla nueva."))
+		var dato: Dictionary = datos["cultivos"][cultivo]
+		var semilla: String = dato["semilla"]
+		var hay := cantidad(semilla)
+		var descripcion := "No tienes. Cómprala en el tianguis."
+		if hay > 0:
+			var minutos := ceili(float(dato["horas"]) * Juego.SEGUNDOS_POR_HORA / 60.0)
+			descripcion = "Lista en unos %d min. Da %d." % [minutos, int(dato["cosecha"].get(cultivo, 1))]
+		rejilla.add_child(_tarjeta(semilla, nombre(semilla), {}, "Tienes %d" % hay, "SEMBRAR", hay > 0, 1,
+			func(): plantar(i, cultivo); cerrar(); al_plantar.call(), descripcion))
+
+
+## Arriba de las semillas: la tierra y por qué se siembran juntas.
+func _estado_milpa() -> PanelContainer:
+	var caja := PanelContainer.new()
+	var estilo := StyleBoxFlat.new()
+	estilo.bg_color = Color(0.22, 0.14, 0.08, 0.9)
+	estilo.border_color = Color(0.55, 0.38, 0.18)
+	estilo.set_border_width_all(3)
+	estilo.set_corner_radius_all(10)
+	estilo.set_content_margin_all(12)
+	caja.add_theme_stylebox_override("panel", estilo)
+	var fila := HBoxContainer.new()
+	fila.add_theme_constant_override("separation", 16)
+	caja.add_child(fila)
+	var dibujo := TextureRect.new()
+	dibujo.custom_minimum_size = Vector2(90, 90)
+	dibujo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	dibujo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	dibujo.texture = icono("milpa")
+	fila.add_child(dibujo)
+	var columna := VBoxContainer.new()
+	columna.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	columna.alignment = BoxContainer.ALIGNMENT_CENTER
+	fila.add_child(columna)
+	columna.add_child(_texto("Tu milpa", 28, Color(0.99, 0.86, 0.45)))
+	columna.add_child(_texto(datos["milpa"], 20, Color(0.85, 0.95, 0.8)))
+	return caja
 
 
 func abrir_cocina() -> void:
@@ -1761,30 +1790,6 @@ func _abrir(tipo: String, titulo: String) -> void:
 	_fondo.visible = true
 	Juego.entrada_bloqueada = true
 	_cerrar.grab_focus()
-
-
-func _fila(id: String, texto: String, boton: String, accion: Callable) -> HBoxContainer:
-	var fila := HBoxContainer.new()
-	fila.add_theme_constant_override("separation", 14)
-	var imagen := TextureRect.new()
-	imagen.custom_minimum_size = Vector2(56, 56)
-	imagen.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	imagen.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	imagen.texture = icono(id)
-	fila.add_child(imagen)
-	var etiqueta := _texto(texto, 24)
-	etiqueta.custom_minimum_size.x = 300
-	etiqueta.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	etiqueta.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	fila.add_child(etiqueta)
-	if not boton.is_empty():
-		var b := Button.new()
-		b.text = boton
-		b.custom_minimum_size = Vector2(200, 52)
-		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		b.pressed.connect(accion)
-		fila.add_child(b)
-	return fila
 
 
 func _texto(texto: String, tam := 26, color := Color(1, 0.96, 0.86)) -> Label:

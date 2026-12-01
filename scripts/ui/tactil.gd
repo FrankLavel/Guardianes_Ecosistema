@@ -32,6 +32,11 @@ const GUIAS := {
 }
 
 var _guia: Label
+## Cuál se está enseñando ("" = ninguna) y cuántos segundos lleva a la vista.
+var _paso := ""
+var _tiempo_paso := 0.0
+## Las que solo avisan que existe un botón se quitan solas aunque no se use.
+const SEGUNDOS_AVISO := 8.0
 ## Etiquetas y botones de los que se cuidan los textos -> el último texto ya revisado.
 var _textos: Dictionary = {}
 var _cuadros_nado: SpriteFrames
@@ -95,6 +100,7 @@ func _boton(accion: String, texto: String, radio: float) -> TouchScreenButton:
 	boton.texture_normal = _circulo(radio, Color(0.1, 0.27, 0.12, 0.72), Color(0.96, 0.9, 0.72, 0.9))
 	boton.texture_pressed = _circulo(radio, Color(0.25, 0.55, 0.22, 0.88), Color(1, 1, 0.85, 1))
 	boton.passby_press = true
+	boton.pressed.connect(_aprendio.bind(accion))
 	var ruta := CARPETA_ICONOS % accion
 	if accion == "nadar" or ResourceLoader.exists(ruta):
 		var icono := TextureRect.new()
@@ -342,6 +348,7 @@ func _tocar_objeto(punto: Vector2) -> bool:
 		var radio := boton.texture_normal.get_width() / 2.0
 		if boton.visible and punto.distance_to(boton.position + Vector2(radio, radio)) <= radio:
 			return false
+	_aprendio("interactuar")
 	var accion := InputEventAction.new()
 	accion.action = &"interactuar"
 	accion.pressed = true
@@ -357,28 +364,44 @@ func _tocar_objeto(punto: Vector2) -> bool:
 
 func _mostrar_guia(jugando: bool, jugador: Node2D, cerca: bool) -> void:
 	_guia.visible = false
+	var antes := _paso
+	_paso = ""
 	if not jugando:
 		return
 	var en_nivel := jugador is Guardian
-	# [cuál, si toca enseñarla ahora, si ya lo hizo]
+	# [cuál, si toca enseñarla ahora]. Las de botones se dan por aprendidas al tocarlos (ver _aprendio).
 	for paso in [
-		["nadar", en_nivel and jugador.esta_nadando(), Input.is_action_just_pressed("saltar")],
-		["trepar", en_nivel and not jugador._escalables.is_empty(), en_nivel and jugador.esta_trepando()],
-		["garra" if en_nivel else "tocar", cerca, Input.is_action_just_pressed("interactuar")],
-		["mover", true, _palanca.length() > 0.6],
-		["saltar", en_nivel, Input.is_action_just_pressed("saltar")],
-		["mochila", _botones["mochila"].visible, Input.is_action_just_pressed("mochila")],
-		["bitacora", Bitacora.descubiertas() > 0, Input.is_action_just_pressed("bitacora")],
+		["nadar", en_nivel and jugador.esta_nadando()],
+		["trepar", en_nivel and not jugador._escalables.is_empty()],
+		["garra" if en_nivel else "tocar", cerca],
+		["mover", true],
+		["saltar", en_nivel],
+		["mochila", _botones["mochila"].visible],
+		["bitacora", Bitacora.descubiertas() > 0],
 	]:
 		var marca: String = "guia_" + paso[0]
 		if not paso[1] or Juego.tiene_marca(marca):
 			continue
-		if paso[2]:
+		if (paso[0] == "mover" and _palanca.length() > 0.6) or (paso[0] == "trepar" and jugador.esta_trepando()):
 			Juego.marcar(marca)
 			continue
+		_paso = paso[0]
+		_tiempo_paso = _tiempo_paso + get_process_delta_time() if _paso == antes else 0.0
+		if _paso in ["mochila", "bitacora"] and _tiempo_paso > SEGUNDOS_AVISO:
+			Juego.marcar(marca)
 		_guia.text = GUIAS[paso[0]]
 		_guia.visible = true
 		return
+
+
+## Se llama al tocar cada botón: abrir la bitácora o la mochila pausa el juego antes de que la guía se
+## vuelva a revisar, así que no se puede esperar a verlo ahí.
+func _aprendio(accion: String) -> void:
+	if accion == "interactuar":
+		if _paso in ["garra", "tocar"]:
+			Juego.marcar("guia_" + _paso)
+	elif accion in GUIAS:
+		Juego.marcar("guia_" + accion)
 
 
 ## El ícono de nadar es el propio personaje nadando.

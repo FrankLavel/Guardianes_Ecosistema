@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 
 import arte
 from arte import RAIZ, cargar, fondo_cerca, construir_atlas, guardar, hacer_repetible, hacer_repetible_h, quitar_fondo, recortar, separar_objetos, sin_orilla_blanca
@@ -948,6 +948,29 @@ def caminos():
             tira = tira.resize((round(tira.width * 96 / tira.height), 96)).crop((0, 0, 96, 96))
             icono.alpha_composite(tira)
         guardar(icono, ASSETS / "ui/granja" / f"camino_{nombre}.png")
+    iconos_milpa()
+
+
+def iconos_milpa() -> None:
+    """Íconos de la tierra de la milpa: un cuadro arado sobre el pasto, solo, con + y con una cruz."""
+    pasto = Image.open(ASSETS / "maps/valle/texturas/pasto.png").convert("RGBA").resize((48, 48))
+    tierra = Image.open(ASSETS / "maps/valle/texturas/tierra_arada.png").convert("RGBA").resize((36, 36))
+    for nombre, color in {"milpa": None, "milpa_agregar": (96, 200, 70, 255), "milpa_quitar": (222, 66, 48, 255)}.items():
+        icono = pasto.copy()
+        d = ImageDraw.Draw(icono)
+        d.rectangle((4, 4, 43, 43), fill=(52, 28, 14, 255))
+        icono.alpha_composite(tierra, (6, 6))
+        if color:
+            d.ellipse((21, 21, 47, 47), fill=(30, 16, 8, 255))
+            d.ellipse((23, 23, 45, 45), fill=color)
+            blanco = (255, 250, 232, 255)
+            if nombre == "milpa_agregar":
+                d.rectangle((32, 27, 36, 41), fill=blanco)
+                d.rectangle((27, 32, 41, 36), fill=blanco)
+            else:
+                d.line((29, 29, 39, 39), fill=blanco, width=4)
+                d.line((39, 29, 29, 39), fill=blanco, width=4)
+        guardar(icono.resize((96, 96), Image.Resampling.NEAREST), ASSETS / "ui/granja" / f"{nombre}.png")
 
 
 def frutales():
@@ -970,7 +993,7 @@ def frutales():
         objetos("granja_platillos2.png", ["guacamole", "agua_limon", "ate_guayaba"], "ui/granja")
 
 
-GRUPOS = {"frutales": frutales, "caminos": caminos, "animales_granja": animales_granja, "decoraciones": decoraciones, "granja": granja, "animales_valle": animales_valle, "casa": casa, "guardianes": guardianes, "valle": valle, "zona1": zona1, "personajes": personajes, "ui": ui, "tactil": tactil, "nina_aerea": nina_aerea, "nina_plataformas": nina_plataformas, "retratos": retratos, "filtro": puzzle_filtro, "zona2": zona2, "bitacora": bitacora, "zona3": zona3}
+GRUPOS = {"frutales": frutales, "caminos": caminos, "iconos_milpa": iconos_milpa, "animales_granja": animales_granja, "decoraciones": decoraciones, "granja": granja, "animales_valle": animales_valle, "casa": casa, "guardianes": guardianes, "valle": valle, "zona1": zona1, "personajes": personajes, "ui": ui, "tactil": tactil, "nina_aerea": nina_aerea, "nina_plataformas": nina_plataformas, "retratos": retratos, "filtro": puzzle_filtro, "zona2": zona2, "bitacora": bitacora, "zona3": zona3}
 
 if __name__ == "__main__":
     for nombre in sys.argv[1:] or GRUPOS:

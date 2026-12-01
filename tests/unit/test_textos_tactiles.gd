@@ -29,3 +29,12 @@ func test_una_etiqueta_cambia_aunque_su_texto_se_ponga_despues() -> void:
 	etiqueta.text = "E  Comedero"
 	Tactil.revisar_textos()
 	assert_eq(etiqueta.text, "Toca aquí: Comedero")
+
+
+func test_la_guia_no_vuelve_despues_de_tocar_su_boton() -> void:
+	Juego.marcas.clear()
+	Tactil._aprendio("bitacora")
+	Tactil._aprendio("mochila")
+	assert_true(Juego.tiene_marca("guia_bitacora"))
+	assert_true(Juego.tiene_marca("guia_mochila"))
+	Juego.marcas.clear()
