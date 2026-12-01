@@ -215,7 +215,7 @@ def agregar_animacion(tres: Path, nombre: str, cuadros: list[Image.Image], fps: 
 
 
 def nadar() -> None:
-    """Animación de nado (si ya se generó el arte): gara_nadar.* y nina_nadar.* en fuente_ia."""
+    """Animación de nado (si ya se generó el arte): gara_nadar.* en fuente_ia."""
     for carpeta, celda in [("gara", (160, 176))]:
         fuente = next((f.name for f in arte.FUENTE.glob(f"{carpeta}_nadar.*")), None)
         if fuente is None:

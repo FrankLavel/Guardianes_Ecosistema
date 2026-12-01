@@ -23,7 +23,6 @@ Revisado el 16 de octubre de 2026. ✅ listo para integrar · ⚠️ usable con 
 | `zona2_fondo_talado.jpg` | Bosque talado | ✅ (para la Zona 2, sprint 3) |
 | `zona2_mariposa_monarca.jpg` | Mariposa monarca de frente | ✅ (sirve para la ficha de la bitácora; para el juego se necesita también de lado y volando) |
 | `zona2_isla_bosque.jpg` | Isla flotante con oyameles (vista isométrica) | ⚠️ La perspectiva no coincide con los niveles laterales; puede usarse como decoración del mapa |
-| `npc_aldeana_aerea.jpg` | Una niña con trenzas, vista desde arriba | ⚠️ No es Gara; se puede usar como personaje del pueblo |
 | `revisar_bosque_con_otro_personaje.jpg` | Ilustración de bosque con otro niño dentro | ❌ Trae un personaje encima; no sirve como fondo. Se puede usar como imagen para el menú o itch.io si se quita el personaje |
 
 ## Segunda tanda (16 oct)
@@ -46,10 +45,6 @@ Revisado el 16 de octubre de 2026. ✅ listo para integrar · ⚠️ usable con 
 
 | Archivo | Contenido | Estado |
 |---|---|---|
-| `npc_aldeana_aerea.jpg` | Ahora es **la niña jugable** en el valle | ✅ |
-| `nina_plataformas.jpg` | La niña de lado: quieta, caminar, correr, saltar, caer, agacharse, recoger | ✅ Solo se usa "quieta"; las demás poses vienen de las hojas corregidas |
-| `nina_plataformas_correr.jpg` | La niña caminando y corriendo con falda y sandalias | ✅ |
-| `nina_plataformas_poses.jpg` | La niña saltando, cayendo, agachada y recogiendo, con falda | ✅ |
 
 ## Cuarta tanda (19 oct) — Zona 2
 
@@ -62,7 +57,6 @@ Revisado el 16 de octubre de 2026. ✅ listo para integrar · ⚠️ usable con 
 | `mari_retrato.png` | Retrato de Mari | ✅ |
 | `zona2_plataformas.png` | Suelo, islas, troncos, pilar, rampa y orillas de bosque | ✅ |
 | `gara_trepar.jpg` | El niño trepando de espaldas, 4 cuadros | ✅ |
-| `nina_trepar.jpg` | Fila 1: la niña trepando (7 cuadros) | ⚠️ La fila 2 repite la niña corriendo; solo se usa la fila 1 |
 
 ## Quinta tanda — Zona 3 (lago)
 

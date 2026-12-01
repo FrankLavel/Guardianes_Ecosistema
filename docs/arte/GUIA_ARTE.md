@@ -114,7 +114,7 @@ water drop icon, trash bag icon, open book icon (journal), pause icon, close ico
 ---
 
 ### 3.6 Niña para los niveles de plataformas (pendiente)
-🔴 `nina_plataformas.png` — la niña (la de `npc_aldeana_aerea.jpg`) vista de **lado**, para los niveles de plataformas. Mientras no exista, en los niveles se ve al niño.
+🔴 `nina_plataformas.png` — la niña (la de `nina_aerea.png`) vista de **lado**, para los niveles de plataformas. Mientras no exista, en los niveles se ve al niño.
 *(Adjuntar `npc_aldeana_aerea.jpg` y la hoja de Gara como referencia)*
 ```
 [BLOQUE DE ESTILO] Side-view 2D platformer character sprite sheet of the same girl from the
