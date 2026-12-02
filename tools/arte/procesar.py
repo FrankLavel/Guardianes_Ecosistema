@@ -997,21 +997,6 @@ def animos() -> None:
     guardar(img.resize((96, 96), Image.Resampling.NEAREST), ASSETS / "ui/granja/triste.png")
 
 
-def lluvia() -> None:
-    """Cobija de sarape (ícono y puesta sobre el lomo)."""
-    def sarape(w: int, h: int) -> Image.Image:
-        img = Image.new("RGBA", (w, h))
-        d = ImageDraw.Draw(img)
-        d.rounded_rectangle((0, 0, w - 1, h - 1), 3, fill=(48, 22, 26, 255))
-        colores = [(196, 44, 58), (238, 178, 52), (30, 132, 128), (196, 44, 58), (245, 235, 205), (196, 44, 58)]
-        for i in range(1, w - 1):
-            d.line((i, 1, i, h - 2), fill=(*colores[(i // 3) % len(colores)], 255))
-        return img
-    guardar(sarape(32, 22).resize((96, 66), Image.Resampling.NEAREST), ASSETS / "ui/granja/cobija_puesta.png")
-    icono = Image.new("RGBA", (32, 32))
-    icono.alpha_composite(sarape(28, 20), (2, 6))
-    guardar(icono.resize((96, 96), Image.Resampling.NEAREST), ASSETS / "ui/granja/cobija.png")
-
 def cierre() -> None:
     """Comer sentado, impermeables, muebles para comer y extras."""
     for carpeta in ("nina", "gara"):
@@ -1063,6 +1048,16 @@ def cierre() -> None:
                 guardar(_escalar(p, 96 / p.width), ASSETS / "ui/granja/cobertizo.png")
 
 
+def cobijas() -> None:
+    """Sarape echado sobre el lomo, en tres tamaños (vaca y caballo; cabra y borrego; cerdo)."""
+    rgba = quitar_fondo(cargar("cobija_animal.jpg"))
+    for o, nombre in zip(sorted(separar_objetos(rgba), key=lambda o: o["caja"][0]), ["grande", "mediana", "chica"]):
+        p = recortar(rgba, o)
+        guardar(_escalar(p, 300 / p.width), ASSETS / f"ui/granja/cobija_{nombre}.png")
+        if nombre == "mediana":
+            guardar(_escalar(p, 96 / p.width), ASSETS / "ui/granja/cobija.png")
+
+
 def iconos_milpa() -> None:
     """Íconos de la tierra de la milpa: un cuadro arado sobre el pasto, solo, con + y con una cruz."""
     pasto = Image.open(ASSETS / "maps/valle/texturas/pasto.png").convert("RGBA").resize((48, 48))
@@ -1105,7 +1100,7 @@ def frutales():
         objetos("granja_platillos2.png", ["guacamole", "agua_limon", "ate_guayaba"], "ui/granja")
 
 
-GRUPOS = {"frutales": frutales, "caminos": caminos, "postes": postes, "cierre": cierre, "lluvia": lluvia, "animos": animos, "iconos_milpa": iconos_milpa, "animales_granja": animales_granja, "decoraciones": decoraciones, "granja": granja, "animales_valle": animales_valle, "casa": casa, "guardianes": guardianes, "valle": valle, "zona1": zona1, "personajes": personajes, "ui": ui, "tactil": tactil, "nina_aerea": nina_aerea, "nina_plataformas": nina_plataformas, "retratos": retratos, "filtro": puzzle_filtro, "zona2": zona2, "bitacora": bitacora, "zona3": zona3}
+GRUPOS = {"frutales": frutales, "caminos": caminos, "postes": postes, "cobijas": cobijas, "cierre": cierre, "animos": animos, "iconos_milpa": iconos_milpa, "animales_granja": animales_granja, "decoraciones": decoraciones, "granja": granja, "animales_valle": animales_valle, "casa": casa, "guardianes": guardianes, "valle": valle, "zona1": zona1, "personajes": personajes, "ui": ui, "tactil": tactil, "nina_aerea": nina_aerea, "nina_plataformas": nina_plataformas, "retratos": retratos, "filtro": puzzle_filtro, "zona2": zona2, "bitacora": bitacora, "zona3": zona3}
 
 if __name__ == "__main__":
     for nombre in sys.argv[1:] or GRUPOS:

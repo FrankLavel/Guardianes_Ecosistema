@@ -60,6 +60,7 @@ Revisado el 16 de octubre de 2026. ✅ listo para integrar · ⚠️ usable con 
 | `nina_comer.jpg` / `gara_comer.jpg` | Sentados comiendo y tomando (12 cuadros) | ✅ |
 | `nina_impermeable.jpg` / `gara_impermeable.jpg` | Con impermeable en el valle (24 cuadros) | ✅ |
 | `muebles_comer.jpg` / `extras_cierre.jpg` | Banca, mesa, banquito, jarro, plato y cobertizo | ✅ |
+| `cobija_animal.jpg` | Sarape sobre el lomo en tres tamaños | ✅ |
 | `gara_retrato.png` | Retrato del niño | ✅ |
 | `zona2_plataformas.png` | Suelo, islas, troncos, pilar, rampa y orillas de bosque | ✅ |
 | `gara_trepar.jpg` | El niño trepando de espaldas, 4 cuadros | ✅ |

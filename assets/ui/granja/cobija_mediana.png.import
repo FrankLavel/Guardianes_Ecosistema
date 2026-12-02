@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dub5n1msnfxfk"
-path="res://.godot/imported/cobija_puesta.png-c5bd8f9e102cfd281f7aa2caa283cd4f.ctex"
+uid="uid://808v43h8wek7"
+path="res://.godot/imported/cobija_mediana.png-2a1c9da7f30166ac6a9d92b630c9e8d9.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/granja/cobija_puesta.png"
-dest_files=["res://.godot/imported/cobija_puesta.png-c5bd8f9e102cfd281f7aa2caa283cd4f.ctex"]
+source_file="res://assets/ui/granja/cobija_mediana.png"
+dest_files=["res://.godot/imported/cobija_mediana.png-2a1c9da7f30166ac6a9d92b630c9e8d9.ctex"]
 
 [params]
 
