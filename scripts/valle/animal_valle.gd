@@ -45,10 +45,6 @@ const CORAZON := preload("res://assets/ui/granja/corazon.png")
 var contento := false
 ## Dónde se resguarda de la lluvia (Vector2.ZERO = en ningún lado).
 var refugio := Vector2.ZERO
-## Cobija de cada tamaño de animal: [dibujo, qué tanto de lo largo del cuerpo cubre].
-const COBIJAS := {"vaca": ["grande", 0.5], "caballo": ["grande", 0.46], "cabra": ["mediana", 0.5],
-	"borrego": ["mediana", 0.52], "cerdo": ["chica", 0.55]}
-var _cobija: Sprite2D
 var _falta_corazon := randf_range(2.0, 10.0)
 
 @onready var sprite: AnimatedSprite2D = $Sprite
@@ -177,8 +173,6 @@ func _animar(paso: Vector2) -> void:
 		sprite.play(anim)
 	if absf(paso.x) > 0.01:
 		sprite.flip_h = (paso.x < 0.0) == mira_derecha
-		if _cobija:
-			_cobija.flip_h = sprite.flip_h != mira_derecha
 
 
 ## El animal camina hacia `jugador` (para pedirle ayuda) y espera ahí con el aviso "!".
@@ -239,43 +233,6 @@ func mostrar_burbuja(textura: Texture2D) -> void:
 func burbuja_contiene(punto: Vector2) -> bool:
 	return visible and _burbuja != null and _burbuja.visible \
 		and Rect2(global_position + _burbuja.position, _burbuja.size).grow(16).has_point(punto)
-
-
-## Cobija de sarape sobre el lomo, mientras llueve.
-func mostrar_cobija(si: bool) -> void:
-	if _cobija == null and si:
-		_cobija = Sprite2D.new()
-		_cobija.texture = load("res://assets/ui/granja/cobija_%s.png" % COBIJAS.get(especie, ["mediana"])[0])
-		var lomo := _lomo()
-		_cobija.scale = Vector2.ONE * lomo.size.x * float(COBIJAS.get(especie, ["", 0.52])[1]) / _cobija.texture.get_width()
-		# La parte de arriba de la cobija va sobre el lomo, un poco hundida para que se vea echada encima.
-		var alto: float = _cobija.texture.get_height() * _cobija.scale.y
-		_cobija.position = Vector2(lomo.get_center().x, lomo.position.y + alto * 0.42)
-		add_child(_cobija)
-	if _cobija:
-		_cobija.visible = si
-		# Mira hacia donde mira el animal.
-		_cobija.flip_h = sprite.flip_h != mira_derecha
-		_cobija.position.x = absf(_cobija.position.x) * (-1.0 if _cobija.flip_h else 1.0)
-
-
-## El lomo en el dibujo (respecto a los pies): a lo largo, la mitad del cuerpo sin cabeza ni cola; de alto,
-## la orilla de arriba en la parte de en medio.
-func _lomo() -> Rect2:
-	var imagen := cuadros.get_frame_texture(anim_quieto, 0).get_image()
-	var usado := imagen.get_used_rect()
-	var tops: Array[int] = []
-	for x in range(usado.position.x + usado.size.x * 0.3, usado.position.x + usado.size.x * 0.7):
-		for y in range(usado.position.y, usado.end.y):
-			if imagen.get_pixel(x, y).a > 0.5:
-				tops.append(y)
-				break
-	tops.sort()
-	var arriba := float(tops[tops.size() / 2]) if not tops.is_empty() else usado.position.y + usado.size.y * 0.3
-	var centro := Vector2(usado.get_center().x - imagen.get_width() / 2.0, arriba - imagen.get_height()) * escala
-	if not mira_derecha:
-		centro.x = -centro.x
-	return Rect2(centro - Vector2(usado.size.x * escala / 2.0, 0), Vector2(usado.size.x * escala, 0))
 
 
 ## Un corazón que sube: está contento.

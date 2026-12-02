@@ -391,7 +391,8 @@ func _poner_corral() -> void:
 			else:
 				_quitar_adornos(corral.huella().grow(30))
 			_al_mover_en_granja(corral)
-		corral.poner_cobertizo(especie in Juego.cobertizos)
+		# Los que no tienen gallinero se resguardan de la lluvia en su cobertizo.
+		corral.poner_cobertizo(not corral.con_gallinero)
 		var antes := corral.huella()
 		corral.ajustar(ids.size())
 		for i in ids.size():
@@ -678,11 +679,7 @@ func _atender_corral_entero(corral: Corral) -> void:
 	for producto in hecho["recogido"]:
 		Granja.mostrar_recogida(producto, int(hecho["recogido"][producto]), corral.comedero.global_position + Vector2(0, -40), fila)
 		fila += 1
-	if int(hecho["tapados"]) > 0:
-		avisar("Tapaste a tus animales para que no se resfríen." + (" También comieron." if int(hecho["comieron"]) > 0 else ""))
-	elif int(hecho["resfriados"]) > 0:
-		avisar("Hay animales resfriados por la lluvia. Dales manzanilla o hierbabuena.")
-	elif int(hecho["comieron"]) > 0:
+	if int(hecho["comieron"]) > 0:
 		avisar("Les diste de comer a %d. Mañana tendrán más." % int(hecho["comieron"]))
 	elif hecho["recogido"].is_empty():
 		avisar("Ya comieron hoy. Vuelve mañana para recoger lo que den.")
@@ -695,12 +692,7 @@ func _actualizar_corral() -> void:
 		var estado: Dictionary = Juego.corral.get(animal.get_meta(&"corral"), {"comio": -1, "listo": false})
 		var producto: String = Granja.datos["corral"][animal.especie]["producto"]
 		var id: String = animal.get_meta(&"corral")
-		animal.mostrar_cobija(Granja.tapado(id))
-		if Granja.necesita_cobija(id):
-			animal.mostrar_burbuja(Granja.icono("cobija"))
-		elif Granja.animal_resfriado(id):
-			animal.mostrar_burbuja(Granja.icono("te_manzanilla"))
-		elif estado["listo"] and not producto.is_empty():
+		if estado["listo"] and not producto.is_empty():
 			animal.mostrar_burbuja(Granja.icono(producto))
 		elif int(estado["comio"]) != Juego.dia:
 			# Si ayer tampoco comió se ve triste; si no, nada más tiene hambre.
@@ -929,7 +921,7 @@ func _process(delta: float) -> void:
 		_llueve = llueve
 		_al_cambiar_noche(Juego.es_de_noche)
 		hud.actualizar_reloj()
-		avisar("¡Empezó a llover! La lluvia riega tu milpa. Ponte el impermeable y tapa a tus animales." if llueve
+		avisar("¡Empezó a llover! La lluvia riega tu milpa. Ponte el impermeable; tus animales se van a su techo." if llueve
 			else "Dejó de llover.")
 		_resguardar_animales()
 		_actualizar_corral()

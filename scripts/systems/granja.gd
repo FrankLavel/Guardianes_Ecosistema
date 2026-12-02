@@ -71,7 +71,6 @@ const MEDALLAS := ["Aún no la tienes", "Bronce", "Plata", "Oro"]
 ## Caminos: cuadritos de 50 px (los mismos de la cuadrícula del modo decorar). El de tierra es gratis y el
 ## de piedra cuesta una hoja por cuadrito.
 const CELDA_CAMINO := 50.0
-const COSTO_COBERTIZO := 6
 const CAMINOS := {
 	"arena": {"nombre": "Camino de tierra", "costo": 0, "dato": "Gratis. Así eran los caminos del campo."},
 	"piedra": {"nombre": "Camino de piedra", "costo": 1, "dato": "Una hoja por cuadrito. El empedrado no se hace lodo cuando llueve."},
@@ -474,41 +473,12 @@ func textura_planta(i: int) -> Texture2D:
 
 ## Cada mañana el corral da huevos y leche (las plantas silvestres cambian solas al pedirlas).
 func nuevo_dia() -> void:
-	var llovio := Juego.juego_terminado() and Juego.lluvia_del_dia(Juego.dia - 1) != Vector2.ZERO
-	for animal in animales_del_corral():
-		# Los que se quedaron sin cobija bajo la lluvia amanecen resfriados.
-		if llovio and se_moja(animal) and not _tapado(animal, Juego.dia - 1):
-			if not Juego.corral.has(animal):
-				Juego.corral[animal] = {"comio": -1, "listo": false}
-			Juego.corral[animal]["resfriado"] = Juego.dia
 	for animal in Juego.corral:
 		if int(Juego.corral[animal].get("comio", -1)) == Juego.dia - 1:
 			Juego.corral[animal]["listo"] = true
 
 
 # ---------------------------------------------------------------- Corral
-
-## Las aves se meten solas a su gallinero; los demás se mojan si nadie los tapa.
-func se_moja(animal: String) -> bool:
-	return especie_de(animal) not in ["gallina", "guajolote"] and especie_de(animal) not in Juego.cobertizos
-
-
-func _tapado(animal: String, dia: int) -> bool:
-	return int(Juego.corral.get(animal, {}).get("tapado", -1)) == dia
-
-
-func tapado(animal: String) -> bool:
-	return _tapado(animal, Juego.dia) and Juego.lloviendo()
-
-
-func necesita_cobija(animal: String) -> bool:
-	return Juego.lloviendo() and se_moja(animal) and not _tapado(animal, Juego.dia)
-
-
-## Solo dura ese día: si no se le cura, mañana ya se siente mejor.
-func animal_resfriado(animal: String) -> bool:
-	return int(Juego.corral.get(animal, {}).get("resfriado", -1)) == Juego.dia
-
 
 ## Cuántos animales de una especie hay: el que regala el nivel (la gallina desde el principio, la cabra y
 ## el guajolote al subir) más los que se compraron.
@@ -554,17 +524,7 @@ func comprar_animal(especie: String) -> bool:
 func atender_todos(animales: Array[String]) -> Dictionary:
 	var recogido := {}
 	var comieron := 0
-	var tapados := 0
-	var resfriados := 0
 	for animal in animales:
-		if necesita_cobija(animal):
-			atender(animal)
-			tapados += 1
-		if animal_resfriado(animal):
-			atender(animal)
-		if animal_resfriado(animal):
-			resfriados += 1
-			continue
 		var producto: String = datos["corral"][especie_de(animal)]["producto"]
 		var antes := cantidad(producto) if not producto.is_empty() else 0
 		var estado: Dictionary = Juego.corral.get(animal, {"comio": -1, "listo": false})
@@ -576,7 +536,7 @@ func atender_todos(animales: Array[String]) -> Dictionary:
 			atender(animal)
 		if not comio_antes and int(Juego.corral[animal]["comio"]) == Juego.dia:
 			comieron += 1
-	return {"recogido": recogido, "comieron": comieron, "tapados": tapados, "resfriados": resfriados}
+	return {"recogido": recogido, "comieron": comieron}
 
 
 ## Hablar con un animal del corral: si tiene huevo, leche, abono o lana se recoge; si no ha comido hoy
@@ -584,17 +544,6 @@ func atender_todos(animales: Array[String]) -> Dictionary:
 func atender(animal: String) -> String:
 	var estado: Dictionary = Juego.corral.get(animal, {"comio": -1, "listo": false})
 	Juego.corral[animal] = estado
-	if necesita_cobija(animal):
-		estado["tapado"] = Juego.dia
-		Sonido.efecto("correcto")
-		return "Lo tapaste con una cobija para que no se resfríe."
-	if animal_resfriado(animal):
-		if not (quitar("manzanilla") or quitar("hierbabuena")):
-			return "Está resfriado por la lluvia. Dale manzanilla o hierbabuena; si no, mañana se sentirá mejor."
-		estado.erase("resfriado")
-		Sonido.efecto("correcto")
-		dar_xp(int(datos["xp"]["corral"]))
-		return "Le diste una hierba medicinal. ¡Ya se siente mejor!"
 	var dato: Dictionary = datos["corral"][especie_de(animal)]
 	var producto: String = dato["producto"]
 	if producto.is_empty():
@@ -1480,15 +1429,6 @@ func _comprar_colmena() -> void:
 		escena.poner_taller_nuevo(id)
 
 
-func comprar_cobertizo(especie: String) -> bool:
-	if especie in Juego.cobertizos or not Juego.gastar_hojas(COSTO_COBERTIZO):
-		return false
-	Juego.cobertizos.append(especie)
-	Sonido.efecto("correcto")
-	corral_cambio.emit()
-	return true
-
-
 func _para_que_sirve(id: String) -> String:
 	if id.begins_with("semilla_"):
 		return "Siémbrala en un surco de la milpa."
@@ -1933,14 +1873,6 @@ func abrir_tianguis() -> void:
 			"Tienes %d de %d · cuesta %d hojas" % [animales_de(especie), ANIMALES_POR_ESPECIE, costo]
 		animales.add_child(_tarjeta(especie, dato["nombre"], {}, nota, "COMPRAR", not lleno and Juego.hojas >= costo,
 			int(dato["nivel"]), func(): comprar_animal(especie); abrir_tianguis(), dato["dato"] + " " + da))
-	var sin_techo: Array = datos["corral"].keys().filter(func(e): return animales_de(e) > 0 and se_moja(e))
-	if not sin_techo.is_empty():
-		_contenido.add_child(_texto("Para los días de lluvia", 28, Color(0.99, 0.86, 0.45)))
-		var techos := _rejilla()
-		for especie in sin_techo:
-			techos.add_child(_tarjeta("cobertizo", "Cobertizo: " + datos["corral"][especie]["nombre"].to_lower(), {},
-				"Cuesta %d hojas" % COSTO_COBERTIZO, "COMPRAR", Juego.hojas >= COSTO_COBERTIZO, 1,
-				func(): comprar_cobertizo(especie); abrir_tianguis(), "Un techo en su corral: ya no se mojan ni necesitan cobija."))
 	if taller_abierto("colmena") and Juego.colmenas_extra < COLMENAS_EXTRA:
 		_contenido.add_child(_texto("Para tu granja", 28, Color(0.99, 0.86, 0.45)))
 		var otra := _rejilla()

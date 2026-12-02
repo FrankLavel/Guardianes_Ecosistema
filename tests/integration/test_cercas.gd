@@ -195,36 +195,6 @@ func test_al_dejar_de_llover_se_quita_el_impermeable() -> void:
 	assert_false(valle.gara.sprite.sprite_frames.resource_path.contains("impermeable"))
 
 
-func test_con_lluvia_las_aves_se_meten_y_la_cabra_necesita_cobija() -> void:
-	Juego.comprados.append("cabra")
-	await _que_llueva()
-	assert_false(Granja.necesita_cobija("gallina"))
-	assert_true(Granja.necesita_cobija("cabra"))
-	Granja.atender("cabra")
-	assert_false(Granja.necesita_cobija("cabra"))
-	assert_true(Granja.tapado("cabra"))
-	Juego.dia += 1
-	Granja.nuevo_dia()
-	assert_false(Granja.animal_resfriado("cabra"), "La que taparon no se enferma")
-	Juego.comprados.erase("cabra")
-
-
-func test_la_cabra_sin_cobija_amanece_resfriada_y_se_cura() -> void:
-	Juego.comprados.append("cabra")
-	await _que_llueva()
-	Juego.dia += 1
-	Granja.nuevo_dia()
-	assert_true(Granja.animal_resfriado("cabra"))
-	assert_false(Granja.animal_resfriado("gallina"))
-	Juego.hora = 23.0
-	Granja.atender("cabra")
-	assert_true(Granja.animal_resfriado("cabra"), "Sin hierba no se cura")
-	Granja.dar("manzanilla", 1)
-	Granja.atender("cabra")
-	assert_false(Granja.animal_resfriado("cabra"))
-	Juego.comprados.erase("cabra")
-
-
 func test_la_banca_gira_hacia_todos_lados() -> void:
 	var banca := Decoracion.new()
 	banca.id = "banca"
@@ -288,16 +258,19 @@ func test_busca_una_banca_de_frente() -> void:
 	assert_null(valle._banca_cercana(), "De espaldas no se vería comer")
 
 
-func test_con_cobertizo_la_cabra_no_se_moja() -> void:
+func test_con_lluvia_cada_animal_se_va_a_su_cobertizo() -> void:
 	Juego.comprados.append("cabra")
-	Juego.hojas = 10
-	assert_true(Granja.se_moja("cabra"))
-	assert_true(Granja.comprar_cobertizo("cabra"))
-	assert_eq(Juego.hojas, 4)
-	assert_false(Granja.comprar_cobertizo("cabra"), "Solo uno")
+	valle._poner_corral()
+	await wait_physics_frames(3)
+	var corral: Corral = valle.corrales["cabra"]
+	assert_true(corral.con_cobertizo, "Todos los corrales sin gallinero lo tienen")
+	assert_false(valle.corrales["gallina"].con_cobertizo, "Las aves tienen gallinero")
 	await _que_llueva()
-	assert_false(Granja.necesita_cobija("cabra"))
-	assert_ne(valle.corrales["cabra"].animales[0].refugio, Vector2.ZERO, "Se va debajo del techo")
+	var cabra: AnimalValle = corral.animales[0]
+	assert_ne(cabra.refugio, Vector2.ZERO)
+	for i in 240:
+		await wait_physics_frames(1)
+	assert_lt(cabra.global_position.distance_to(cabra.refugio), 20.0, "Llegó bajo el techo")
 	Juego.comprados.erase("cabra")
 
 
