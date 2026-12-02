@@ -29,7 +29,10 @@ const RUTA := "res://data/granja.json"
 const ICONO := "res://assets/ui/granja/%s.png"
 const PLANTA := "res://assets/objects/granja/%s_%d.png"
 ## Surcos de la milpa: se empieza con 6 y se desbloquean más al subir de nivel.
-const PARCELAS_MAX := 12
+## Cuadros de milpa que dan los niveles; además se pueden comprar a una hoja cada uno, hasta PARCELAS_MAX.
+const SURCOS_NIVELES := 12
+const PARCELAS_MAX := 40
+const COSTO_SURCO := 1
 ## La milpa son cuadros de 136 x 96 que pone el jugador (cuántos, según su nivel). La cuadrícula empieza
 ## donde estaba la milpa de siempre, así los primeros cuadros quedan en el mismo lugar.
 const CELDA_MILPA := Vector2(136, 96)
@@ -324,18 +327,34 @@ func abrir_milpa(al_elegir: Callable) -> void:
 	_abrir("milpa", "Tu milpa")
 	var hay := celdas_milpa().size()
 	var nota := "Tienes %d de %d cuadros." % [hay, surcos()]
-	if surcos() < PARCELAS_MAX:
-		nota += " En el nivel %d puedes tener más." % nivel_del_surco(surcos())
+	var de_nivel := surcos() - Juego.surcos_comprados
+	if de_nivel < SURCOS_NIVELES:
+		nota += " En el nivel %d tendrás más." % nivel_del_surco(de_nivel)
 	_contenido.add_child(_texto(nota + " Pon la tierra donde quieras, cuadro por cuadro.", 24, Color(0.85, 0.95, 0.8)))
 	var rejilla := _rejilla()
 	rejilla.add_child(_tarjeta("milpa_agregar", "Agregar tierra", {}, "%d disponibles" % (surcos() - hay), "AGREGAR",
 		hay < surcos(), 1, func(): cerrar(); al_elegir.call("milpa"), "Toca o arrastra sobre el pasto para arar un cuadro nuevo."))
+	if surcos() < PARCELAS_MAX:
+		rejilla.add_child(_tarjeta("milpa_agregar", "Comprar tierra", {}, "Cuesta %d hoja · tienes %d" % [COSTO_SURCO, Juego.hojas],
+			"COMPRAR", Juego.hojas >= COSTO_SURCO, 1, func():
+				if comprar_surco():
+					cerrar()
+					al_elegir.call("milpa"),
+			"Un cuadro más para sembrar y cosechar más. Después tocas el pasto donde lo quieras."))
 	rejilla.add_child(_tarjeta("milpa_quitar", "Quitar tierra", {}, "", "QUITAR", true, 1,
 		func(): cerrar(); al_elegir.call("quitar_milpa"), "Solo se quitan los cuadros que no tienen nada sembrado."))
 
 
 func surcos() -> int:
-	return int(desbloqueado("surcos", 6))
+	return int(desbloqueado("surcos", 6)) + Juego.surcos_comprados
+
+
+func comprar_surco() -> bool:
+	if surcos() >= PARCELAS_MAX or not Juego.gastar_hojas(COSTO_SURCO):
+		return false
+	Juego.surcos_comprados += 1
+	Sonido.efecto("correcto")
+	return true
 
 
 ## Nivel en el que se abre el surco i (1 si ya está desde el principio).

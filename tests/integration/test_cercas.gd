@@ -353,3 +353,27 @@ func test_comprar_otra_colmena_y_que_haga_miel() -> void:
 	Granja.comprar_colmena()
 	assert_eq(Granja.comprar_colmena(), "", "Solo dos de más")
 	valle.decorador.salir()
+
+
+func test_comprar_tierra_para_la_milpa_por_una_hoja() -> void:
+	Juego.hojas = 2
+	var antes := Granja.surcos()
+	assert_true(Granja.comprar_surco())
+	assert_eq(Granja.surcos(), antes + 1)
+	assert_eq(Juego.hojas, 1)
+	valle.decorador.pintar = "milpa"
+	var libre := Vector2i(-1, -1)
+	for celda in Granja.celdas_milpa():
+		for lado in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]:
+			if libre == Vector2i(-1, -1) and valle.decorador.se_puede_arar(celda + lado):
+				libre = celda + lado
+	assert_true(Granja.poner_milpa(libre), "Se ara el cuadro comprado")
+	assert_eq(Granja.celdas_milpa().size(), antes + 1)
+	Granja.plantar(antes, "maiz") if Granja.cantidad("semilla_maiz") > 0 else Granja.dar("semilla_maiz", 1)
+	assert_true(Granja.parcela(antes).has("cultivo"), "Tiene su surco para sembrar")
+	Juego.guardar()
+	Juego.cargar(98)
+	assert_eq(Granja.surcos(), antes + 1, "Se guarda")
+	Juego.hojas = 0
+	assert_false(Granja.comprar_surco(), "Sin hojas no")
+	valle.decorador.pintar = ""
