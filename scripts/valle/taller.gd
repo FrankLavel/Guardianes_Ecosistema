@@ -14,7 +14,8 @@ var _dibujo: Sprite2D
 
 func _ready() -> void:
 	var ancho := 150.0
-	var ruta := DIBUJO % id
+	# Las colmenas compradas ("colmena_2") usan el dibujo de la primera.
+	var ruta := DIBUJO % id.get_slice("_", 0)
 	if ResourceLoader.exists(ruta):
 		var textura: Texture2D = load(ruta)
 		_dibujo = Sprite2D.new()
@@ -66,7 +67,7 @@ func _process(delta: float) -> void:
 
 
 func actualizar() -> void:
-	var dato: Dictionary = Granja.datos["talleres"][id]
+	var dato: Dictionary = Granja.dato_taller(id)
 	var t := Granja.taller(id)
 	var texto: String = "E  " + dato["nombre"]
 	if not Granja.taller_abierto(id):
@@ -80,7 +81,7 @@ func actualizar() -> void:
 
 func _al_interactuar(_jugador: Node2D) -> void:
 	# La miel se saca con su minijuego, desde el panel.
-	if Granja.datos["talleres"][id]["entrada"].is_empty():
+	if Granja.dato_taller(id)["entrada"].is_empty():
 		Granja.abrir_taller(id)
 		return
 	var fila := 0

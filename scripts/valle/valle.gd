@@ -203,15 +203,8 @@ func _crear_granja() -> void:
 	mesa.add_child(forma)
 	tianguis.add_child(mesa)
 	$Objetos.add_child(tianguis)
-	for id in TALLERES:
-		var pos := Granja.posicion(id, TALLERES[id])
-		_quitar_adornos(Rect2(pos - Vector2(150, 200), Vector2(300, 260)))
-		var taller := Taller.new()
-		taller.name = "Taller_" + id
-		taller.id = id
-		taller.position = pos
-		_zona_de(taller, 95.0)
-		$Objetos.add_child(taller)
+	for id in Granja.talleres_ids():
+		_poner_taller(id)
 	for arbol in Juego.frutales:
 		nuevo_frutal(arbol["id"], arbol)
 	for puesta in Juego.decoraciones["puestas"]:
@@ -329,6 +322,29 @@ func _al_cambiar_milpa() -> void:
 		if Granja.milpa_toca(Rect2(planta.position - Vector2(20, 20), Vector2(40, 40))):
 			Juego.silvestres.erase(planta.get_meta(&"dato"))
 			planta.queue_free()
+
+
+func _poner_taller(id: String) -> Taller:
+	var pos := Granja.posicion(id, TALLERES.get(id, TALLERES["colmena"] + Vector2(200.0 * int(id.get_slice("_", 1)) - 200.0, 260)))
+	_quitar_adornos(Rect2(pos - Vector2(150, 200), Vector2(300, 260)), ADORNOS_CHICOS)
+	var taller := Taller.new()
+	taller.name = "Taller_" + id
+	taller.id = id
+	taller.position = pos
+	_zona_de(taller, 95.0)
+	$Objetos.add_child(taller)
+	return taller
+
+
+## Una colmena recién comprada: aparece en la mano del modo decorar para que el jugador elija dónde va.
+func poner_taller_nuevo(id: String) -> void:
+	var taller := _poner_taller(id)
+	# Aparece junto al guardián (donde estaba el toque podría quedar fuera de la vista).
+	taller.position = gara.global_position + Vector2(0, -170)
+	await get_tree().physics_frame
+	_al_mover_en_granja(taller)
+	avisar("¡Tu colmena nueva! Toca donde la quieras poner.")
+	decorador.acomodar(taller)
 
 
 ## Un árbol frutal en el valle (ya plantado o, con `puesta` vacía, en la mano del modo decorar).
@@ -983,6 +999,15 @@ func actualizar_mundo() -> void:
 			nodo.collision_layer = 1 if nodo.visible else 0
 	for animal in animales:
 		animal.actualizar_visibilidad()
+	# Al ver el final, Don Chucho, Mari y Achi regresan a su río, su bosque y su lago.
+	for nombre in ["DonChucho", "Mari", "Achi"]:
+		var guia: Area2D = get_node("Objetos/" + nombre)
+		var sigue := not Juego.tiene_marca("final_visto")
+		guia.visible = sigue
+		guia.set_deferred("monitoring", sigue)
+		guia.process_mode = Node.PROCESS_MODE_INHERIT if sigue else Node.PROCESS_MODE_DISABLED
+		if not sigue:
+			gara.quitar_interactuable(guia)
 	hud.actualizar_reloj()
 	hud.actualizar_progreso(Juego.zonas_completadas.size(), Juego.ZONAS.size(),
 		Juego.hojas if Juego.juego_terminado() else -1)

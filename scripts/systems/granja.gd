@@ -724,22 +724,50 @@ func cocinar(id_receta: String) -> bool:
 
 # ---------------------------------------------------------------- Talleres
 
+## Colmenas que se pueden comprar además de la primera, y cuánto cuestan.
+const COLMENAS_EXTRA := 2
+const COSTO_COLMENA := 10
+
+
+## Los datos de un taller; las colmenas compradas ("colmena_2", "colmena_3") son como la primera.
+func dato_taller(id: String) -> Dictionary:
+	return datos["talleres"][id.get_slice("_", 0) if id.begins_with("colmena") else id]
+
+
+## Todos los talleres de la granja, con las colmenas compradas.
+func talleres_ids() -> Array[String]:
+	var lista: Array[String] = []
+	lista.assign(datos["talleres"].keys())
+	for k in Juego.colmenas_extra:
+		lista.append("colmena_%d" % (k + 2))
+	return lista
+
+
+func comprar_colmena() -> String:
+	if Juego.colmenas_extra >= COLMENAS_EXTRA or not taller_abierto("colmena") or not Juego.gastar_hojas(COSTO_COLMENA):
+		return ""
+	Juego.colmenas_extra += 1
+	Sonido.efecto("correcto")
+	talleres_cambio.emit()
+	return "colmena_%d" % (Juego.colmenas_extra + 1)
+
+
 ## Estado del taller: {"horas": avance de la tanda, "trabajando": bool, "listo": tandas por recoger}.
 ## La colmena no necesita nada: trabaja sola.
 func taller(id: String) -> Dictionary:
 	if not Juego.talleres.has(id):
-		Juego.talleres[id] = {"horas": 0.0, "trabajando": datos["talleres"][id]["entrada"].is_empty(), "listo": 0}
+		Juego.talleres[id] = {"horas": 0.0, "trabajando": dato_taller(id)["entrada"].is_empty(), "listo": 0}
 	return Juego.talleres[id]
 
 
 func taller_abierto(id: String) -> bool:
-	return nivel() >= int(datos["talleres"][id]["nivel"])
+	return nivel() >= int(dato_taller(id)["nivel"])
 
 
 func puede_hacer(id: String) -> bool:
 	if not taller_abierto(id):
 		return false
-	var entrada: Dictionary = datos["talleres"][id]["entrada"]
+	var entrada: Dictionary = dato_taller(id)["entrada"]
 	for ingrediente in entrada:
 		if cantidad(ingrediente) < int(entrada[ingrediente]):
 			return false
@@ -750,7 +778,7 @@ func puede_hacer(id: String) -> bool:
 func hacer_en_taller(id: String) -> Dictionary:
 	if not puede_hacer(id):
 		return {}
-	var dato: Dictionary = datos["talleres"][id]
+	var dato: Dictionary = dato_taller(id)
 	for ingrediente in dato["entrada"]:
 		quitar(ingrediente, int(dato["entrada"][ingrediente]))
 	var hecho := {}
@@ -765,7 +793,7 @@ func hacer_en_taller(id: String) -> Dictionary:
 
 ## Solo la colmena trabaja sola con el tiempo (y los talleres de partidas viejas que dejaron una tanda).
 func avanzar_talleres(horas: float) -> void:
-	for id in datos["talleres"]:
+	for id in talleres_ids():
 		if not taller_abierto(id):
 			continue
 		var t := taller(id)
@@ -774,11 +802,11 @@ func avanzar_talleres(horas: float) -> void:
 		t["horas"] = float(t["horas"]) + horas
 		# El molino y la quesería ya no tienen horas (se hacen con su minijuego): la tanda que dejó una partida
 		# vieja a medias queda lista de una vez.
-		if t["horas"] < float(datos["talleres"][id].get("horas", 0.0)):
+		if t["horas"] < float(dato_taller(id).get("horas", 0.0)):
 			continue
 		t["horas"] = 0.0
 		t["listo"] = mini(int(t["listo"]) + 1, TANDAS_MAX)
-		t["trabajando"] = datos["talleres"][id]["entrada"].is_empty() and int(t["listo"]) < TANDAS_MAX
+		t["trabajando"] = dato_taller(id)["entrada"].is_empty() and int(t["listo"]) < TANDAS_MAX
 		talleres_cambio.emit()
 
 
@@ -787,7 +815,7 @@ func minutos_taller(id: String) -> int:
 	var t := taller(id)
 	if not t["trabajando"]:
 		return 0
-	var falta := float(datos["talleres"][id].get("horas", 0.0)) - float(t["horas"])
+	var falta := float(dato_taller(id).get("horas", 0.0)) - float(t["horas"])
 	return maxi(ceili(falta * Juego.SEGUNDOS_POR_HORA / 60.0), 1)
 
 
@@ -798,12 +826,12 @@ func recoger_taller(id: String) -> Dictionary:
 	if tandas == 0:
 		return {}
 	var recogido := {}
-	var salida: Dictionary = datos["talleres"][id]["salida"]
+	var salida: Dictionary = dato_taller(id)["salida"]
 	for producto in salida:
 		recogido[producto] = int(salida[producto]) * tandas
 		dar(producto, recogido[producto])
 	t["listo"] = 0
-	t["trabajando"] = datos["talleres"][id]["entrada"].is_empty()
+	t["trabajando"] = dato_taller(id)["entrada"].is_empty()
 	Sonido.efecto("recoger")
 	dar_xp(int(datos["xp"]["taller"]) * tandas)
 	talleres_cambio.emit()
@@ -871,7 +899,7 @@ func nuevo_pedido() -> Dictionary:
 			posibles.append(zona_cultivo[1])
 	for id in datos["talleres"]:
 		if taller_abierto(id):
-			posibles.append_array(datos["talleres"][id]["salida"].keys())
+			posibles.append_array(dato_taller(id)["salida"].keys())
 	for arbol in Juego.frutales:
 		var fruto: String = datos["frutales"][arbol["id"]]["fruto"]
 		if int(arbol["etapa"]) >= ADULTO and fruto not in posibles:
@@ -1423,6 +1451,16 @@ func _comer_desde_mochila(id: String) -> void:
 		abrir_mochila()
 
 
+func _comprar_colmena() -> void:
+	var id := comprar_colmena()
+	if id.is_empty():
+		return
+	await cerrar()
+	var escena := get_tree().current_scene
+	if escena and escena.has_method("poner_taller_nuevo"):
+		escena.poner_taller_nuevo(id)
+
+
 func comprar_cobertizo(especie: String) -> bool:
 	if especie in Juego.cobertizos or not Juego.gastar_hojas(COSTO_COBERTIZO):
 		return false
@@ -1812,7 +1850,7 @@ func avisar_logro(id: String, texto: String) -> void:
 
 ## Panel de un taller: la misma tarjeta que el fogón (qué pide, qué da) y su estado.
 func abrir_taller(id: String) -> void:
-	var dato: Dictionary = datos["talleres"][id]
+	var dato: Dictionary = dato_taller(id)
 	_abrir("taller", dato["nombre"])
 	_contenido.add_child(_texto(dato["dato"], 24, Color(0.85, 0.95, 0.8)))
 	var producto: String = dato["salida"].keys()[0]
@@ -1842,7 +1880,7 @@ func abrir_taller(id: String) -> void:
 func _jugar_taller(id: String, config: Dictionary) -> void:
 	jugar(config, func(exito: bool):
 		if exito:
-			_mostrar_hecho(recoger_taller(id) if datos["talleres"][id]["entrada"].is_empty() else hacer_en_taller(id))
+			_mostrar_hecho(recoger_taller(id) if dato_taller(id)["entrada"].is_empty() else hacer_en_taller(id))
 			abrir_taller(id))
 
 
@@ -1884,6 +1922,12 @@ func abrir_tianguis() -> void:
 			techos.add_child(_tarjeta("cobertizo", "Cobertizo: " + datos["corral"][especie]["nombre"].to_lower(), {},
 				"Cuesta %d hojas" % COSTO_COBERTIZO, "COMPRAR", Juego.hojas >= COSTO_COBERTIZO, 1,
 				func(): comprar_cobertizo(especie); abrir_tianguis(), "Un techo en su corral: ya no se mojan ni necesitan cobija."))
+	if taller_abierto("colmena") and Juego.colmenas_extra < COLMENAS_EXTRA:
+		_contenido.add_child(_texto("Para tu granja", 28, Color(0.99, 0.86, 0.45)))
+		var otra := _rejilla()
+		otra.add_child(_tarjeta("miel", "Otra colmena de meliponas", {}, "Cuesta %d hojas · tienes %d" % [COSTO_COLMENA, 1 + Juego.colmenas_extra],
+			"COMPRAR", Juego.hojas >= COSTO_COLMENA, 1, _comprar_colmena,
+			"La miel es lo que más tarda: con más colmenas sacas más a la vez. Tú eliges dónde ponerla."))
 	_contenido.add_child(_texto("Semillas", 28, Color(0.99, 0.86, 0.45)))
 	var semillas := _rejilla()
 	for id in datos["semillas_tianguis"]:

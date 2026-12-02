@@ -15,7 +15,6 @@
 		"maiz": {
 			"nombre": "Maíz",
 			"icono": "maiz",
-			"energia": 8,
 			"valor": 1
 		},
 		"frijol": {

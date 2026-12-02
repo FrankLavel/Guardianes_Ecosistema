@@ -299,3 +299,57 @@ func test_con_cobertizo_la_cabra_no_se_moja() -> void:
 	assert_false(Granja.necesita_cobija("cabra"))
 	assert_ne(valle.corrales["cabra"].animales[0].refugio, Vector2.ZERO, "Se va debajo del techo")
 	Juego.comprados.erase("cabra")
+
+
+func test_el_maiz_crudo_no_se_come() -> void:
+	Granja.dar("maiz", 2)
+	assert_false(Granja.comer("maiz"))
+	assert_eq(Granja.cantidad("maiz"), 2)
+
+
+func test_listo_deja_la_banca_girada_donde_quedo() -> void:
+	Juego.hojas = 10
+	Granja.comprar_decoracion("banca")
+	var d = valle.decorador
+	d.entrar()
+	d.empezar_nueva("banca")
+	var banca: Decoracion = d._cargando
+	d._agarre = Vector2.ZERO
+	d._en_pantalla = valle.get_viewport().canvas_transform * Vector2(2050, 1250)
+	await wait_physics_frames(3)
+	d._process(0.0)
+	await wait_physics_frames(2)
+	d.girar()
+	d.girar()
+	d.salir()
+	assert_eq(banca.giro, 2)
+	assert_eq(int(banca.puesta.get("giro", -1)), 2, "Se guardó girada")
+	assert_eq(Juego.decoraciones["puestas"].size(), 1)
+
+
+func test_los_guias_se_van_despues_del_final() -> void:
+	assert_true(valle.get_node("Objetos/DonChucho").visible)
+	Juego.marcar("final_visto")
+	valle.actualizar_mundo()
+	for nombre in ["DonChucho", "Mari", "Achi"]:
+		assert_false(valle.get_node("Objetos/" + nombre).visible, nombre)
+
+
+func test_comprar_otra_colmena_y_que_haga_miel() -> void:
+	Juego.xp = 99999
+	Juego.hojas = 25
+	var id := Granja.comprar_colmena()
+	assert_eq(id, "colmena_2")
+	assert_eq(Juego.hojas, 15)
+	assert_has(Granja.talleres_ids(), "colmena_2")
+	valle.poner_taller_nuevo(id)
+	await wait_physics_frames(3)
+	assert_true(valle.decorador.activo, "Se elige dónde va")
+	assert_true(valle.has_node("Objetos/Taller_colmena_2"))
+	assert_not_null(valle.get_node("Objetos/Taller_colmena_2")._dibujo, "Con su dibujo")
+	Granja.avanzar_talleres(float(Granja.dato_taller("colmena")["horas"]) + 0.1)
+	assert_eq(int(Granja.taller("colmena_2")["listo"]), 1)
+	assert_eq(Granja.recoger_taller("colmena_2"), {"miel": 1})
+	Granja.comprar_colmena()
+	assert_eq(Granja.comprar_colmena(), "", "Solo dos de más")
+	valle.decorador.salir()

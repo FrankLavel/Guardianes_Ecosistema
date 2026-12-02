@@ -112,8 +112,13 @@ func entrar() -> void:
 
 
 func salir() -> void:
+	# LISTO con algo en la mano: se queda donde está y como está girado, si cabe; si no, regresa.
 	if _cargando:
-		_cancelar()
+		_cabe = cabe(_cargando)
+		if _cabe:
+			_soltar()
+		else:
+			_cancelar()
 	_presionado = false
 	# La cámara vuelve a seguir al guardián.
 	var camara := _camara()
@@ -207,6 +212,8 @@ func acomodar(nodo: Node2D) -> void:
 	entrar()
 	if activo:
 		_tomar(nodo, false)
+		# Se queda donde está hasta que el jugador toque otro lugar.
+		_en_pantalla = get_canvas_transform() * nodo.global_position
 
 
 ## Pone en la mano una decoración nueva (de la tienda) para soltarla donde se quiera.
