@@ -22,6 +22,8 @@ signal caminos_cambio
 signal cercas_cambio
 signal milpa_cambio
 signal frutales_cambio
+## Se cerró el menú (con CERRAR o desde el código).
+signal cerrado
 
 const RUTA := "res://data/granja.json"
 const ICONO := "res://assets/ui/granja/%s.png"
@@ -1612,6 +1614,7 @@ func _tarjeta(id: String, titulo: String, ingredientes: Dictionary, nota: String
 	imagen.custom_minimum_size = Vector2(96, 96)
 	imagen.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	imagen.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	imagen.name = "Dibujo"
 	imagen.texture = icono(id)
 	imagen.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	if bloqueada:
@@ -1930,6 +1933,20 @@ func _estado_tianguis() -> PanelContainer:
 	return caja
 
 
+## Para menús de otras escenas (los muebles de la casa) con las mismas tarjetas.
+func abrir_lista(tipo: String, titulo: String, texto: String) -> void:
+	_abrir(tipo, titulo)
+	_contenido.add_child(_texto(texto, 26, Color(0.8, 1, 0.7)))
+
+
+func rejilla() -> GridContainer:
+	return _rejilla()
+
+
+func tarjeta(id: String, titulo: String, nota: String, boton: String, habilitado: bool, accion: Callable, descripcion: String) -> PanelContainer:
+	return _tarjeta(id, titulo, {}, nota, boton, habilitado, 1, accion, descripcion)
+
+
 func _rejilla() -> GridContainer:
 	var rejilla := GridContainer.new()
 	rejilla.columns = 2
@@ -1945,6 +1962,7 @@ func cerrar() -> void:
 		return
 	abierto = ""
 	_fondo.visible = false
+	cerrado.emit()
 	if is_instance_valid(_capa_cocina):
 		_capa_cocina.queue_free()
 	await get_tree().process_frame

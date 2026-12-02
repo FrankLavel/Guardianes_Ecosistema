@@ -30,12 +30,18 @@ const PUERTA := Vector2(893, 1034)
 
 ## Muebles que se compran con hojas. Se dibujan en el cuarto cuando ya son tuyos.
 const MUEBLES := {
-	"maceta": {"nombre": "Maceta con brote", "costo": 4, "icono": "res://assets/objects/zona1/brote_control.png"},
-	"tule": {"nombre": "Tule en maceta", "costo": 5, "icono": "res://assets/objects/zona3/tule.png"},
-	"alfombra": {"nombre": "Alfombra tejida", "costo": 6, "icono": "res://assets/maps/casa/alfombra.png"},
-	"lampara": {"nombre": "Lámpara de barro", "costo": 7, "icono": "res://assets/maps/casa/lampara.png"},
-	"cuadro": {"nombre": "Cuadro de la mariposa monarca", "costo": 8, "icono": "res://assets/ui/bitacora/monarca.png"},
-	"pecera": {"nombre": "Pecera con achoque", "costo": 12, "icono": "res://assets/maps/casa/pecera.png"},
+	"maceta": {"nombre": "Maceta con brote", "costo": 4, "icono": "res://assets/objects/zona1/brote_control.png",
+		"dato": "Un oyamel chiquito, de los que plantaste en el bosque."},
+	"tule": {"nombre": "Tule en maceta", "costo": 5, "icono": "res://assets/objects/zona3/tule.png",
+		"dato": "Con el tule del lago se tejen petates y canastas."},
+	"alfombra": {"nombre": "Alfombra tejida", "costo": 6, "icono": "res://assets/maps/casa/alfombra.png",
+		"dato": "Tejida en telar de cintura, como en los pueblos de Michoacán."},
+	"lampara": {"nombre": "Lámpara de barro", "costo": 7, "icono": "res://assets/maps/casa/lampara.png",
+		"dato": "Alumbra tu casa de noche con una luz cálida."},
+	"cuadro": {"nombre": "Cuadro de la mariposa monarca", "costo": 8, "icono": "res://assets/ui/bitacora/monarca.png",
+		"dato": "Cada invierno llegan millones a los bosques de Michoacán."},
+	"pecera": {"nombre": "Pecera con achoque", "costo": 12, "icono": "res://assets/maps/casa/pecera.png",
+		"dato": "Agua limpia para un achoque, como el lago que salvaste."},
 }
 ## Insignias por tipo de ayuda y cuántas ayudas pide cada nivel.
 const INSIGNIAS := {"basura": "Limpieza del valle", "cria": "Rescate de crías", "plantar": "Siembra de árboles",
@@ -281,7 +287,7 @@ func comprar(id: String) -> bool:
 	Sonido.efecto("correcto")
 	_actualizar()
 	if panel_abierto == "muebles":
-		abrir_panel("muebles")
+		_abrir_muebles()
 	return true
 
 
@@ -289,6 +295,10 @@ func comprar(id: String) -> bool:
 
 func abrir_panel(tipo: String) -> void:
 	panel_abierto = tipo
+	# Los muebles se compran en el mismo menú de tarjetas que la tienda y el tianguis.
+	if tipo == "muebles":
+		_abrir_muebles()
+		return
 	for hijo in _contenido.get_children():
 		hijo.queue_free()
 	match tipo:
@@ -296,8 +306,6 @@ func abrir_panel(tipo: String) -> void:
 			_llenar_trofeos()
 		"tablero":
 			_llenar_tablero()
-		"muebles":
-			_llenar_muebles()
 	_fondo_panel.visible = true
 	Juego.entrada_bloqueada = true
 	Sonido.efecto("boton")
@@ -306,6 +314,10 @@ func abrir_panel(tipo: String) -> void:
 
 func cerrar_panel() -> void:
 	if panel_abierto.is_empty():
+		return
+	if panel_abierto == "muebles":
+		panel_abierto = ""
+		await Granja.cerrar()
 		return
 	panel_abierto = ""
 	_fondo_panel.visible = false
@@ -410,29 +422,22 @@ func _llenar_tablero() -> void:
 	_contenido.add_child(_texto("Ayudas completadas: %d" % Juego.total_ayudas(), 28, Color(0.8, 1, 0.7)))
 
 
-func _llenar_muebles() -> void:
-	_titulo.text = "Muebles para tu casa"
-	_contenido.add_child(_texto("Tienes %d hojas. Los animales te regalan hojas cuando los ayudas." % Juego.hojas, 28, Color(0.8, 1, 0.7)))
+func _abrir_muebles() -> void:
+	Sonido.efecto("boton")
+	Granja.abrir_lista("muebles_casa", "Muebles para tu casa",
+		"Tienes %d hojas. Los animales te regalan hojas cuando los ayudas." % Juego.hojas)
+	var rejilla := Granja.rejilla()
 	for id in MUEBLES:
 		var datos: Dictionary = MUEBLES[id]
-		var fila := HBoxContainer.new()
-		fila.add_theme_constant_override("separation", 20)
-		fila.add_child(_icono(datos["icono"], 64))
-		var nombre := _texto(datos["nombre"], 28)
-		nombre.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		nombre.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		fila.add_child(nombre)
-		var boton := Button.new()
-		boton.custom_minimum_size = Vector2(300, 60)
-		if id in Juego.muebles:
-			boton.text = "YA ES TUYO"
-			boton.disabled = true
-		else:
-			boton.text = "COMPRAR (%d hojas)" % int(datos["costo"])
-			boton.disabled = Juego.hojas < int(datos["costo"])
-			boton.pressed.connect(comprar.bind(id))
-		fila.add_child(boton)
-		_contenido.add_child(fila)
+		var tuyo: bool = id in Juego.muebles
+		var tarjeta := Granja.tarjeta("", datos["nombre"], "Ya es tuyo" if tuyo else "Cuesta %d hojas" % int(datos["costo"]),
+			"" if tuyo else "COMPRAR", not tuyo and Juego.hojas >= int(datos["costo"]), comprar.bind(id), datos["dato"])
+		(tarjeta.find_child("Dibujo", true, false) as TextureRect).texture = load(datos["icono"])
+		rejilla.add_child(tarjeta)
+	# Si se cierra con su botón, la casa se entera.
+	await Granja.cerrado
+	if panel_abierto == "muebles":
+		panel_abierto = ""
 
 
 # ---------------------------------------------------------------- Dibujo del cuarto
