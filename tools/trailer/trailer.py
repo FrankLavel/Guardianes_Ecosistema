@@ -1,9 +1,10 @@
-"""Tráiler promocional de ~36 s: logo, 8 tomas con su mecánica en pantalla y cierre con logo.
+"""Tráiler promocional de ~44 s: logo, 10 tomas con su mecánica en pantalla y cierre con logo.
 
-Ejecutar desde la raíz del proyecto (necesita ffmpeg y el video demo de Play):
+Ejecutar desde la raíz del proyecto (necesita ffmpeg):
     python tools/trailer/trailer.py
-Toma las escenas de builds/playstore/video_demo_1080p.mp4 (se graba con el script de captura del
-video demo) y deja el resultado en builds/promo/trailer_guardianes.mp4.
+Toma las escenas de builds/promo/demo_1.0.0-rc5.mp4, que se graba con tools/trailer/grabar_tomas.gd
+(el script imprime en qué segundo empieza cada toma: con eso se ajusta TOMAS) y deja el resultado en
+builds/promo/trailer_guardianes.mp4.
 La música es original: un chiptune de 140 BPM generado aquí mismo; los cortes caen cada 2 compases.
 """
 from __future__ import annotations
@@ -17,7 +18,8 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 RAIZ = Path(__file__).resolve().parents[2]
-DEMO = RAIZ / "builds/playstore/video_demo_1080p.mp4"
+# Pueden venir a 720p (la ventana no cabe a 1080): se escalan a 1080p.
+DEMO = RAIZ / "builds/promo/demo_1.0.0-rc5.mp4"
 SALIDA = RAIZ / "builds/promo/trailer_guardianes.mp4"
 LOGO = RAIZ / "assets/ui/logo.png"
 LOGO_UTOM = RAIZ / "assets/ui/app/logo_utom.png"
@@ -31,14 +33,16 @@ W, H = 1920, 1080
 
 # (segundo de inicio en el video demo, texto). Cada toma dura 2 compases.
 TOMAS = [
-    (6.0, "EXPLORA EL VALLE DE TZINTZUN"),
-    (18.5, "LIMPIA EL RÍO CUPATITZIO"),
-    (29.0, "RESUELVE MINIJUEGOS"),
-    (40.0, "SALVA EL BOSQUE DE OYAMEL"),
-    (46.0, "RESCATA EL LAGO DE PÁTZCUARO"),
-    (50.2, "DESCUBRE 14 ESPECIES REALES"),
-    (58.0, "CUIDA TU PROPIA GRANJA"),
-    (65.5, "COCINA COMIDA MICHOACANA"),
+    (2.1, "EXPLORA EL VALLE DE TZINTZUN"),
+    (9.5, "LIMPIA EL RÍO CUPATITZIO"),
+    (18.4, "RESUELVE MINIJUEGOS"),
+    (25.9, "SALVA EL BOSQUE DE OYAMEL"),
+    (32.4, "NADA EN EL LAGO DE PÁTZCUARO"),
+    (37.0, "DESCUBRE 14 ESPECIES REALES"),
+    (43.6, "CUIDA TU GRANJA Y TUS ANIMALES"),
+    (49.5, "SIÉNTATE A COMER"),
+    (61.0, "¡LLUEVE! PONTE TU IMPERMEABLE"),
+    (65.6, "CERCA Y DECORA TU GRANJA"),
 ]
 COMPASES_INICIO, COMPASES_TOMA, COMPASES_FIN = 2, 2, 3
 
@@ -160,7 +164,7 @@ def letrero(texto: str) -> Image.Image:
 
 def cuadro_demo(seg: float, carpeta: Path) -> Image.Image:
     ruta = carpeta / f"cuadro_{seg}.png"
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(seg), "-i", str(DEMO), "-frames:v", "1", str(ruta)], check=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(seg), "-i", str(DEMO), "-frames:v", "1", "-vf", f"scale={W}:{H}:flags=lanczos", str(ruta)], check=True)
     return Image.open(ruta).convert("RGB")
 
 
@@ -205,7 +209,7 @@ def video_toma(inicio: float, seg: float, png: Path, salida: Path) -> None:
     ffmpeg("-ss", str(inicio), "-t", f"{seg:.4f}", "-i", str(DEMO), "-loop", "1", "-t", f"{seg:.4f}", "-i", str(png),
            "-filter_complex",
            f"[1]format=rgba,fade=in:st=0.1:d=0.25:alpha=1,fade=out:st={seg - 0.3:.3f}:d=0.25:alpha=1[c];"
-           f"[0]fps=30[v];[v][c]overlay=x=0:y='max(0,50-t*250)'",
+           f"[0]fps=30,scale={W}:{H}:flags=lanczos[v];[v][c]overlay=x=0:y='max(0,50-t*250)'",
            "-frames:v", str(round(seg * 30)), *CODIF, str(salida))
 
 
@@ -219,7 +223,7 @@ def main() -> None:
         guardar_wav(tmp / "musica.wav", musica(compases))
         partes = []
 
-        inicio = tarjeta(cuadro_demo(20.0, tmp), [("Un videojuego educativo de Michoacán", 54, (246, 232, 196))], False)
+        inicio = tarjeta(cuadro_demo(3.0, tmp), [("Un videojuego educativo de Michoacán", 54, (246, 232, 196))], False)
         inicio.save(tmp / "inicio.png")
         video_tarjeta(tmp / "inicio.png", COMPASES_INICIO * COMPAS, tmp / "p00.mp4")
         partes.append(tmp / "p00.mp4")
@@ -229,7 +233,7 @@ def main() -> None:
             video_toma(seg, COMPASES_TOMA * COMPAS, tmp / f"l{i}.png", tmp / f"p{i:02}.mp4")
             partes.append(tmp / f"p{i:02}.mp4")
 
-        fin = tarjeta(cuadro_demo(60.0, tmp), [
+        fin = tarjeta(cuadro_demo(45.0, tmp), [
             ("Cuida el agua, los bosques y a los animales", 52, (246, 232, 196)),
             ("Gratis en Android, Windows y Web", 60, (255, 214, 102)),
         ], True)
