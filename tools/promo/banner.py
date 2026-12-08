@@ -1,7 +1,7 @@
-"""Código QR a la ficha de Google Play (con el ícono del juego al centro) y un banner para imprimir con ese QR.
+"""Códigos QR (a Google Play y a la versión web/PWA) con el ícono del juego al centro, y un banner para imprimir con cada uno.
 
     python tools/promo/banner.py
-Deja en builds/promo/: qr_playstore.png y banner_carta.png/.pdf (carta horizontal, 300 dpi; se puede
+Deja en builds/promo/: qr_<versión>.png y banner_<versión>.png/.pdf (carta horizontal, 300 dpi; se puede
 ampliar a lona porque el QR y los textos van a buena resolución).
 """
 from __future__ import annotations
@@ -14,7 +14,13 @@ from qrcode.constants import ERROR_CORRECT_Q
 
 RAIZ = Path(__file__).resolve().parents[2]
 SALIDA = RAIZ / "builds/promo"
-ENLACE = "https://play.google.com/store/apps/details?id=mx.utom.guardianes"
+# nombre del archivo: enlace, título de la tarjeta y sus dos renglones.
+VERSIONES = {
+    "playstore": ("https://play.google.com/store/apps/details?id=mx.utom.guardianes", "¡DESCÁRGALO GRATIS!",
+                  "Escanea con la cámara de tu celular", "Disponible en Google Play · Android"),
+    "pwa": ("https://franklavel.github.io/PWA_Guardianes/", "¡JUEGA GRATIS!",
+            "Escanea con la cámara de tu celular", "Desde el navegador · sin descargar"),
+}
 NEGRA = "C:/Windows/Fonts/seguibl.ttf"
 SEMI = "C:/Windows/Fonts/segoeuib.ttf"
 TINTA = (8, 25, 14)
@@ -31,11 +37,11 @@ def _redondear(img: Image.Image, radio: int) -> Image.Image:
     return img
 
 
-def qr(lado: int) -> Image.Image:
+def qr(lado: int, enlace: str) -> Image.Image:
     """QR con el ícono al centro (20 % del ancho). Corrección Q (aguanta ~25 % tapado): con H el código
     sube a versión 9, cuyo patrón de alineación central queda bajo el ícono y muchos lectores fallan."""
     codigo = qrcode.QRCode(error_correction=ERROR_CORRECT_Q, box_size=1, border=4)
-    codigo.add_data(ENLACE)
+    codigo.add_data(enlace)
     codigo.make(fit=True)
     img = codigo.make_image(fill_color="black", back_color="white").convert("RGBA")
     # Escala entera: todos los cuadritos del mismo tamaño (si no, algunos lectores fallan).
@@ -56,7 +62,7 @@ def _texto(d: ImageDraw.ImageDraw, pos, texto, tam, color, fuente=NEGRA, borde=0
            stroke_width=borde, stroke_fill=TINTA)
 
 
-def banner() -> Image.Image:
+def banner(enlace: str, titulo: str, renglon1: str, renglon2: str) -> Image.Image:
     W, H = 3300, 2550  # carta horizontal a 300 dpi
     fondo = Image.open(RAIZ / "builds/playstore/capturas/05_granja.png").convert("RGB")
     escala = max(W / fondo.width, H / fondo.height)
@@ -96,12 +102,12 @@ def banner() -> Image.Image:
     ImageDraw.Draw(sombra).rounded_rectangle([c + 25 for c in tarjeta], 80, fill=(0, 0, 0, 150))
     img.alpha_composite(sombra.filter(ImageFilter.GaussianBlur(30)))
     d.rounded_rectangle(tarjeta, 80, fill="white", outline=AMARILLO, width=18)
-    codigo = qr(lado)
+    codigo = qr(lado, enlace)
     img.alpha_composite(codigo, (tx + (lado - codigo.width) // 2, ty + (lado - codigo.width) // 2))
     cx = (tarjeta[0] + tarjeta[2]) // 2
-    _texto(d, (cx, ty + lado + 110), "¡DESCÁRGALO GRATIS!", 92, VERDE, ancla="mm")
-    _texto(d, (cx, ty + lado + 225), "Escanea con la cámara de tu celular", 58, (60, 60, 60), fuente=SEMI, ancla="mm")
-    _texto(d, (cx, ty + lado + 310), "Disponible en Google Play · Android", 58, (60, 60, 60), fuente=SEMI, ancla="mm")
+    _texto(d, (cx, ty + lado + 110), titulo, 92, VERDE, ancla="mm")
+    _texto(d, (cx, ty + lado + 225), renglon1, 58, (60, 60, 60), fuente=SEMI, ancla="mm")
+    _texto(d, (cx, ty + lado + 310), renglon2, 58, (60, 60, 60), fuente=SEMI, ancla="mm")
 
     # Los dos personajes abajo de la tarjeta.
     for i, p in enumerate(["gara", "nina"]):
@@ -116,11 +122,12 @@ def banner() -> Image.Image:
 
 def main() -> None:
     SALIDA.mkdir(parents=True, exist_ok=True)
-    qr(1800).convert("RGB").save(SALIDA / "qr_playstore.png", dpi=(300, 300))
-    final = banner()
-    final.save(SALIDA / "banner_carta.png", dpi=(300, 300))
-    final.save(SALIDA / "banner_carta.pdf", resolution=300)
-    print("Listo:", SALIDA / "qr_playstore.png", SALIDA / "banner_carta.pdf")
+    for nombre, (enlace, *textos) in VERSIONES.items():
+        qr(1800, enlace).convert("RGB").save(SALIDA / f"qr_{nombre}.png", dpi=(300, 300))
+        final = banner(enlace, *textos)
+        final.save(SALIDA / f"banner_{nombre}.png", dpi=(300, 300))
+        final.save(SALIDA / f"banner_{nombre}.pdf", resolution=300)
+        print("Listo:", SALIDA / f"qr_{nombre}.png", SALIDA / f"banner_{nombre}.pdf")
 
 
 if __name__ == "__main__":
