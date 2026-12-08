@@ -14,11 +14,13 @@ from qrcode.constants import ERROR_CORRECT_Q
 
 RAIZ = Path(__file__).resolve().parents[2]
 SALIDA = RAIZ / "builds/promo"
-# nombre del archivo: enlace, título de la tarjeta y sus dos renglones.
+# nombre del archivo: enlace, fondo (y cuánto se desenfoca), título de la tarjeta y sus dos renglones.
 VERSIONES = {
-    "playstore": ("https://play.google.com/store/apps/details?id=mx.utom.guardianes", "¡DESCÁRGALO GRATIS!",
+    "playstore": ("https://play.google.com/store/apps/details?id=mx.utom.guardianes", "builds/playstore/capturas/05_granja.png", 14,
+                  "¡DESCÁRGALO GRATIS!",
                   "Escanea con la cámara de tu celular", "Disponible en Google Play · Android"),
-    "pwa": ("https://franklavel.github.io/PWA_Guardianes/", "¡JUEGA GRATIS!",
+    # El fondo del inicio de la página web, para que se distinga del banner de Play Store.
+    "pwa": ("https://franklavel.github.io/PWA_Guardianes/", "tools/promo/fondo_pwa.webp", 3, "¡JUEGA GRATIS!",
             "Escanea con la cámara de tu celular", "Desde el navegador · sin descargar"),
 }
 NEGRA = "C:/Windows/Fonts/seguibl.ttf"
@@ -62,13 +64,13 @@ def _texto(d: ImageDraw.ImageDraw, pos, texto, tam, color, fuente=NEGRA, borde=0
            stroke_width=borde, stroke_fill=TINTA)
 
 
-def banner(enlace: str, titulo: str, renglon1: str, renglon2: str) -> Image.Image:
+def banner(enlace: str, ruta_fondo: str, desenfoque: int, titulo: str, renglon1: str, renglon2: str) -> Image.Image:
     W, H = 3300, 2550  # carta horizontal a 300 dpi
-    fondo = Image.open(RAIZ / "builds/playstore/capturas/05_granja.png").convert("RGB")
+    fondo = Image.open(RAIZ / ruta_fondo).convert("RGB")
     escala = max(W / fondo.width, H / fondo.height)
     fondo = fondo.resize((round(fondo.width * escala), round(fondo.height * escala)), Image.Resampling.LANCZOS)
     fondo = fondo.crop(((fondo.width - W) // 2, (fondo.height - H) // 2, (fondo.width + W) // 2, (fondo.height + H) // 2))
-    img = fondo.filter(ImageFilter.GaussianBlur(14)).convert("RGBA")
+    img = fondo.filter(ImageFilter.GaussianBlur(desenfoque)).convert("RGBA")
     # Oscurece la izquierda, donde va el texto.
     g = Image.new("L", (W, 1))
     g.putdata([int(max(90, 215 - x * 0.06)) for x in range(W)])
