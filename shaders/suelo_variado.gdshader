@@ -6,15 +6,12 @@ uniform float escala = 0.0016;
 
 varying vec2 posicion_mundo;
 
+// Valores al azar (64x64) que la GPU interpola: el mismo ruido suave que calcular senos por píxel, mucho más
+// barato en tablets y celulares sencillos.
+uniform sampler2D ruido_tex : filter_linear, repeat_enable;
+
 float ruido(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	float a = fract(sin(dot(i, vec2(127.1, 311.7))) * 43758.5453);
-	float b = fract(sin(dot(i + vec2(1.0, 0.0), vec2(127.1, 311.7))) * 43758.5453);
-	float c = fract(sin(dot(i + vec2(0.0, 1.0), vec2(127.1, 311.7))) * 43758.5453);
-	float d = fract(sin(dot(i + vec2(1.0, 1.0), vec2(127.1, 311.7))) * 43758.5453);
-	vec2 u = f * f * (3.0 - 2.0 * f);
-	return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+	return texture(ruido_tex, p / 64.0).r;
 }
 
 void vertex() {

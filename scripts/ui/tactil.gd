@@ -127,7 +127,7 @@ func _boton(accion: String, texto: String, radio: float) -> TouchScreenButton:
 		nombre.add_theme_color_override("font_outline_color", Color(0.05, 0.12, 0.06))
 		nombre.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		nombre.size = Vector2(200, 30)
-		nombre.position = Vector2(radio - 100, radio * 2 - 8)
+		nombre.position = Vector2(radio - 100, radio * 2 - 2)  # más arriba, el acento de BITÁCORA se pierde en el aro
 		nombre.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		boton.add_child(nombre)
 		add_child(boton)

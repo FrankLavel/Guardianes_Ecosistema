@@ -976,6 +976,8 @@ func actualizar_mundo() -> void:
 		"contaminacion", 0.0 if Juego.zona_esta_completa("rio") else 1.0)
 	(filtro_restauracion.material as ShaderMaterial).set_shader_parameter(
 		"desaturacion", DESATURACION_INICIAL * (1.0 - Juego.progreso()))
+	# Ya sin gris, el filtro solo gastaría una copia de la pantalla por cuadro.
+	filtro_restauracion.visible = Juego.progreso() < 1.0
 	for entrada in entradas():
 		entrada.actualizar_estado()
 	_actualizar_caminos_viejos()

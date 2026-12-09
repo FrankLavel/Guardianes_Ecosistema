@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/valle/valle.gd" id="1_152ub"]
 [ext_resource type="Shader" path="res://shaders/suelo_variado.gdshader" id="2_qlniw"]
+[ext_resource type="Texture2D" path="res://shaders/ruido_suelo.png" id="2_ruido"]
 [ext_resource type="Texture2D" path="res://assets/maps/valle/texturas/pasto.png" id="3_s73md"]
 [ext_resource type="Texture2D" path="res://assets/maps/valle/texturas/camino.png" id="4_8xwyn"]
 [ext_resource type="Shader" path="res://shaders/rio_aereo.gdshader" id="5_s76lb"]
@@ -40,6 +41,7 @@
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_y2o8h"]
 shader = ExtResource("2_qlniw")
+shader_parameter/ruido_tex = ExtResource("2_ruido")
 shader_parameter/intensidad = null
 shader_parameter/escala = null
 

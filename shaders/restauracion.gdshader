@@ -1,7 +1,7 @@
 shader_type canvas_item;
 // Post-proceso del mundo: mientras más dañado está el ecosistema, más gris y apagado se ve.
 
-uniform sampler2D pantalla : hint_screen_texture, filter_linear_mipmap;
+uniform sampler2D pantalla : hint_screen_texture, filter_nearest;  // sin mipmaps: generarlos cada cuadro es carísimo en tablets
 uniform float desaturacion : hint_range(0.0, 1.0) = 0.5;
 
 void fragment() {
