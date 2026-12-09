@@ -119,6 +119,11 @@ func _ready() -> void:
 	_luz_casa.energy = 0.9
 	_luz_casa.position = PUERTA_CASA + Vector2(40, -90)
 	add_child(_luz_casa)
+	# Las luces no iluminan el suelo ni los caminos: son enormes y, iluminados, una tablet sencilla baja
+	# de 60 a 24 cuadros por segundo de noche. La casa, los árboles y los animales sí se iluminan.
+	$Suelo.light_mask = 0
+	for camino in $Caminos.get_children():
+		camino.light_mask = 0
 	_crear_animales()
 	# Achi vive en un estanque (los achoques solo viven en el agua).
 	var estanque := Estanque.new()
@@ -296,6 +301,7 @@ func _poner_parcelas() -> void:
 	if _suelo_milpa == null:
 		_suelo_milpa = MilpaSuelo.new()
 		_suelo_milpa.name = "SueloMilpa"
+		_suelo_milpa.light_mask = 0
 		add_child(_suelo_milpa)
 		move_child(_suelo_milpa, $Objetos.get_index())
 	_suelo_milpa.queue_redraw()
